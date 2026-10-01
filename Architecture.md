@@ -1,7 +1,5 @@
 # 系统架构
 
-适用版本：**1.11.0**；核对日期：**2026-10-01**。
-
 2FA 是运行于 Cloudflare Workers 的个人验证码管理器。一个 Worker 提供页面、API、PWA 资源和定时备份入口；账户数据持久化到 Workers KV，`SECRETS_STORE` Durable Object 协调账户读写。浏览器获取账户后在本地计算验证码，公开 `/otp/{secret}` 则可由服务端直接计算。
 
 ## 请求与数据流

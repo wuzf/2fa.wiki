@@ -1,6 +1,6 @@
 # 开发与贡献
 
-适用版本：**1.11.0**；核对日期：**2026-10-01**。部署已有实例请先阅读[升级与回滚](Upgrade-and-Rollback)；项目模块关系见[系统架构](Architecture)。
+部署已有实例请先阅读[升级与回滚](Upgrade-and-Rollback)；项目模块关系见[系统架构](Architecture)。
 
 ## 开发环境
 

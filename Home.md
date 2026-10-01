@@ -4,7 +4,7 @@
 
 2FA 是部署在 Cloudflare Workers 上的两步验证密钥管理工具。你可以在自己的实例中保存各网站的验证密钥，生成 TOTP / HOTP 验证码，通过网页、手机 PWA 和浏览器扩展使用。
 
-本文档按 **主程序 v1.11.0、浏览器扩展 v1.2.0** 整理，核对日期为 **2026-10-01**。扩展商店上架进度与源码版本独立，安装前请查看对应商店。项目采用 [MIT 许可证](https://github.com/wuzf/2fa/blob/main/LICENSE)。
+扩展商店上架进度与源码版本独立，安装前请查看对应商店。项目采用 [MIT 许可证](https://github.com/wuzf/2fa/blob/main/LICENSE)。
 
 ## 从这里开始
 
@@ -46,10 +46,8 @@
 
 [源代码](https://github.com/wuzf/2fa) · [版本发布与安装包](https://github.com/wuzf/2fa/releases) · [报告问题](https://github.com/wuzf/2fa/issues) · [贡献指南](Development) · [私密报告安全漏洞](https://github.com/wuzf/2fa/security/advisories/new)
 
-## 文档版本与维护
+## 文档维护
 
 Wiki 是按主题组织的中文手册；仓库 [README](https://github.com/wuzf/2fa/blob/main/README.md) 提供 15 种语言的项目介绍，`docs/` 保留专项指南和版本记录。各页末尾列出主要实现或原始文档，便于核查。
-
-本版对应 [v1.11.0 源码快照](https://github.com/wuzf/2fa/tree/v1.11.0)（提交 `d258561e6ca401c964c6ca62d29503ee061da5e3`）。页面中的 `main` 源码链接便于查看后续维护；如果实现已经更新，请结合[发布说明](https://github.com/wuzf/2fa/releases)判断适用版本。
 
 维护 Wiki 时，应同步修改受影响的功能页、配置/API 参数与侧边栏；新增页面使用稳定的英文文件名和中文标题，检查站内链接及示例后再发布。不要把实际验证密钥、备份、会话令牌或私人部署配置写入文档。

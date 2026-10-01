@@ -1,1 +1,1 @@
-文档基准：主程序 **v1.11.0** / 扩展 **v1.2.0** · 核对日期 **2026-10-01** · [Wiki 首页](Home) · [问题反馈](https://github.com/wuzf/2fa/issues) · [源代码](https://github.com/wuzf/2fa) · [MIT](https://github.com/wuzf/2fa/blob/main/LICENSE)
+[Wiki 首页](Home) · [问题反馈](https://github.com/wuzf/2fa/issues) · [源代码](https://github.com/wuzf/2fa) · [MIT](https://github.com/wuzf/2fa/blob/main/LICENSE)
