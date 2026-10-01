@@ -1,5 +1,7 @@
 # 2FA 项目 Wiki
 
+> **English:** See the [English README](https://github.com/wuzf/2fa/blob/main/docs/en/README.md) for deployment and usage instructions. The full Wiki is currently maintained in Simplified Chinese.
+
 2FA 是部署在 Cloudflare Workers 上的两步验证密钥管理工具。你可以在自己的实例中保存各网站的验证密钥，生成 TOTP / HOTP 验证码，通过网页、手机 PWA 和浏览器扩展使用。
 
 本文档按 **主程序 v1.11.0、浏览器扩展 v1.2.0** 整理，核对日期为 **2026-10-01**。扩展商店上架进度与源码版本独立，安装前请查看对应商店。项目采用 [MIT 许可证](https://github.com/wuzf/2fa/blob/main/LICENSE)。
