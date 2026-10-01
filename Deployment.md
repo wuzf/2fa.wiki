@@ -1,6 +1,6 @@
 # 部署指南
 
-本文适用于主项目 **v1.11.0**，按 2026-10-01 的代码核对。2FA Manager 运行在 Cloudflare Workers 上，账户数据保存在 Workers KV；标准部署同时启用 Durable Object，保护多设备同时修改账户的场景。
+2FA Manager 运行在 Cloudflare Workers 上，账户数据保存在 Workers KV；标准部署同时启用 Durable Object，保护多设备同时修改账户的场景。
 
 第一次使用也可以先读[快速开始](Quick-Start)。已有实例请直接使用[升级与回滚](Upgrade-and-Rollback)，避免误建新的账户库。
 

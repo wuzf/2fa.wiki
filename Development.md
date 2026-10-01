@@ -119,7 +119,7 @@ Android 开发调试使用电脑连接设备、Android Platform Tools、USB 调�
 
 `npm run build:extension` 生成 `dist/extension/chrome/` 和 `dist/extension/edge/`。`npm run package:extension` 另外构建 Firefox，输出 `dist/2fa-extension-{browser}-{version}.zip`；清单位于 ZIP 根目录。Chrome / Edge 构建会清理扩展输出目录，因此不要在那里手工保存需要保留的文件。
 
-当前 Worker 版本为 **1.11.0**，扩展清单版本为 **1.2.0**。扩展版本源是 `extension/manifest.base.json`，不是根目录 `package.json`，不同版本号是正常设计。
+扩展与主程序独立编号。扩展版本源是 `extension/manifest.base.json`，不是根目录 `package.json`，不同版本号是正常设计。
 
 ## 版本发布流程
 
