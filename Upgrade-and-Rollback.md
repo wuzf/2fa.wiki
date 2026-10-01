@@ -28,7 +28,7 @@
 
 ### 第一次没有工作流入口
 
-Cloudflare 一键导入仓库时可能不会复制 `.github/workflows`。此时在自己的默认分支（通常为 `main`）创建 `.github/workflows/sync-upstream.yml`，内容如下：
+Cloudflare 一键导入仓库时不会复制 `.github/workflows`，因此一键部署仓库里没有这个工作流，第一次升级前需要补上。在自己的默认分支（通常为 `main`）创建 `.github/workflows/sync-upstream.yml`，内容如下：
 
 ```yaml
 name: Sync Upstream
@@ -57,9 +57,9 @@ jobs:
 
 ### 同步会保留什么
 
-同步以目标上游源码为基础，保留顶层 Worker 名称、`SECRETS_KV` ID、路由、Cron 和变量，以及 `development` 环境的名称、`SECRETS_KV` ID、变量与单行 `routes` 配置（如 `routes = []`）；`SW_VERSION` 使用上游值，部署时重新注入。Durable Object 迁移历史单独合并，仓库原有工作流文件会保留。Cloudflare 上现存的 Secrets 继续供同一个 Worker 使用。
+同步以目标上游源码为基础，保留顶层 Worker 名称、`SECRETS_KV` ID、路由、Cron 和变量，以及 `development` 环境的名称、`SECRETS_KV` ID、变量与单行 `routes` 配置（如 `routes = []`）；`SW_VERSION` 使用上游值，部署时重新注入。Durable Object 迁移历史单独合并，仓库原有工作流文件会保留。Cloudflare 上现存的 Secrets 继续供同一个 Worker 使用；只在 Dashboard 添加的文本变量会在部署时被移除，见[配置参考](Configuration#运行时-secrets-和变量)。
 
-它不是保留任意本地源码修改的三方合并：自行修改的应用文件可能被上游覆盖。定制源码应先提交并备份，使用自己的分支合并流程。自建环境（如 `staging`）的完整配置、额外绑定和 `development` 的多行路由不在上述常规保留范围内；使用这些定制项时应先备份并采用手工合并流程，不能仅因工作流成功就认定它们已保留。
+它不是保留任意本地源码修改的三方合并：自行修改的应用文件会被上游版本覆盖，上游没有的自建文件也会被删除（`.github/workflows/` 除外）。定制源码应先提交并备份，使用自己的分支合并流程。自建环境（如 `staging`）的完整配置、额外绑定和 `development` 的多行路由不在上述常规保留范围内；使用这些定制项时应先备份并采用手工合并流程，不能仅因工作流成功就认定它们已保留。
 
 ## 命令行升级
 

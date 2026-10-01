@@ -54,6 +54,8 @@ npm test -- --run
 npm run build
 ```
 
+`npm ci` 安装的 Husky 钩子在提交时生效：pre-commit 对暂存文件运行 lint-staged，`src`、`extension/src`、`tests`、`scripts` 下的 JS 执行 ESLint 自动修复（警告也失败），`src`、`extension/src` 的 JS 再经 Prettier 格式化，Markdown 只经 Prettier 格式化；commit-msg 要求提交信息使用 Conventional Commits 格式 `<type>(<scope>): <subject>`。
+
 Vitest 配置使用 Node 环境，通过 `tests/setup.js` 补齐 Web Crypto 等 API。KV、Durable Object 和 HTTP 行为有对应测试替身；`tests/storage/`、`tests/api/`、`tests/ui/`、`tests/extension/`、`tests/scripts/` 等覆盖不同层。针对某个模块可运行：
 
 ```sh

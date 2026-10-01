@@ -22,7 +22,7 @@
 4. 在 **Settings → Bindings** 中核对 `SECRETS_KV` 与 `SECRETS_STORE`。
 5. 按下一节配置加密密钥，然后访问应用完成首次密码设置。
 
-仓库的 `wrangler.toml` 已声明存储绑定和迁移。首次部署时 Wrangler 可创建资源，后续部署复用已有资源。Cloudflare 部署页面中的 **Name your KV namespace** 可能额外创建一个空 KV；实际账户库以 Worker 的 `SECRETS_KV` 绑定为准。不要凭命名猜测、删除或替换账户库。
+仓库的 `wrangler.toml` 已声明存储绑定和迁移，但不含 KV ID。首次部署时 Wrangler 创建并绑定名为 `<Worker 名>-secrets-kv` 的 KV，后续部署按这个名称找到并复用它。Cloudflare 部署页面中的 **Name your KV namespace** 会另外创建一个 KV（默认名为 `2fa`），它不会被绑定，始终为空。实际账户库以 Worker 的 `SECRETS_KV` 绑定为准；要删除那个空 KV，先在 **Settings → Bindings** 确认 `SECRETS_KV` 指向的不是它。不要凭命名猜测、删除或替换账户库。
 
 如果自行设置 Workers Builds，请把部署命令设为：
 
@@ -149,7 +149,7 @@ routes = [
 
 ## 单文件部署的边界
 
-`npm run build` 输出 `dist/worker.js`，`npm run build:minify` 生成压缩版本。发布构建内嵌 Service Worker 版本回退值，可随构建更新缓存。
+`npm run build` 输出 `dist/worker.js`，同时生成 `worker.metadata.json` 和部署说明 `DEPLOY.md`；`npm run build:minify` 生成压缩版本。GitHub Release 附件中的这三个文件由发布工作流从对应标签执行 `npm run build` 生成（未压缩）。发布构建内嵌 Service Worker 版本回退值，可随构建更新缓存。
 
 直接在 Dashboard 粘贴 `worker.js` 时仍需自行绑定 `SECRETS_KV`、配置 Secrets 和 Cron。仅上传 JavaScript 不会创建 `SECRETS_STORE` 及其迁移；应用可运行，但多个 Worker 实例同时修改时仍可能互相覆盖。要获得标准部署的并发保护，应通过带完整 `wrangler.toml` 的源码部署流程安装。
 

@@ -4,11 +4,11 @@
 
 ## 三类配置分别放在哪里
 
-| 类型                  | 保存位置                                     | 例子                                                 |
-| --------------------- | -------------------------------------------- | ---------------------------------------------------- |
-| Cloudflare 部署配置   | `wrangler.toml` / Worker 设置                | Worker 名称、KV、Durable Object、域名、Cron          |
-| 运行时 Secrets 和变量 | Worker 的 Variables and Secrets              | `ENCRYPTION_KEY`、OAuth 客户端凭据、`ENVIRONMENT`    |
-| 应用偏好              | 应用设置界面，服务器 KV 的 `settings` 等记录 | 登录有效期、备份保留数、导出格式、语言、远程存储配置 |
+| 类型                  | 保存位置                                                                               | 例子                                                 |
+| --------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Cloudflare 部署配置   | `wrangler.toml` / Worker 设置                                                          | Worker 名称、KV、Durable Object、域名、Cron          |
+| 运行时 Secrets 和变量 | Secrets 存于 Worker 的 Variables and Secrets；普通变量写在 `wrangler.toml` 的 `[vars]` | `ENCRYPTION_KEY`、OAuth 客户端凭据、`ENVIRONMENT`    |
+| 应用偏好              | 应用设置界面，服务器 KV 的 `settings` 等记录                                           | 登录有效期、备份保留数、导出格式、语言、远程存储配置 |
 
 请使用 Cloudflare Secret 保存密钥和密码，不要把真实值写进 Git 仓库。Wrangler 的环境变量并不等同于应用运行时配置；例如 `CLOUDFLARE_ENV` 选择部署目标，不是管理密码。
 
@@ -50,18 +50,20 @@ DO 保存账户和计数器的最新写入副本，每次写入也同步到 KV�
 
 ## 运行时 Secrets 和变量
 
-| 名称                         | 是否必需             | 用途与建议                                                                 |
-| ---------------------------- | -------------------- | -------------------------------------------------------------------------- |
-| `ENCRYPTION_KEY`             | 可选，强烈推荐       | Base64 编码的 32 字节随机值，用于 AES-GCM 256 位加密。作为 Secret 保存     |
-| `ONEDRIVE_CLIENT_ID`         | 使用 OneDrive 时     | Microsoft Entra 应用 ID                                                    |
-| `ONEDRIVE_CLIENT_SECRET`     | 使用 OneDrive 时     | Microsoft 应用客户端密钥，作为 Secret 保存                                 |
-| `GOOGLE_DRIVE_CLIENT_ID`     | 使用 Google Drive 时 | Google OAuth 客户端 ID                                                     |
-| `GOOGLE_DRIVE_CLIENT_SECRET` | 使用 Google Drive 时 | Google OAuth 客户端密钥，作为 Secret 保存                                  |
-| `OAUTH_REDIRECT_BASE_URL`    | OAuth 按需配置       | 公开访问基准地址，例如 `https://2fa.example.com`；自定义域名推荐明确设置   |
-| `ENVIRONMENT`                | 标准配置已提供       | 顶层为 `production`，开发为 `development`；影响日志和静态资源缓存策略      |
-| `SW_VERSION`                 | 标准配置已提供       | Service Worker 缓存版本，由部署脚本注入；不是应用发布版本号                |
-| `LOG_LEVEL`                  | 可选                 | `DEBUG`、`INFO`、`WARN`、`ERROR` 或 `FATAL`。生产默认 INFO，开发默认 DEBUG |
+| 名称                         | 是否必需             | 用途与建议                                                                                |
+| ---------------------------- | -------------------- | ----------------------------------------------------------------------------------------- |
+| `ENCRYPTION_KEY`             | 可选，强烈推荐       | Base64 编码的 32 字节随机值，用于 AES-GCM 256 位加密。作为 Secret 保存                    |
+| `ONEDRIVE_CLIENT_ID`         | 使用 OneDrive 时     | Microsoft Entra 应用 ID                                                                   |
+| `ONEDRIVE_CLIENT_SECRET`     | 使用 OneDrive 时     | Microsoft 应用客户端密钥，作为 Secret 保存                                                |
+| `GOOGLE_DRIVE_CLIENT_ID`     | 使用 Google Drive 时 | Google OAuth 客户端 ID                                                                    |
+| `GOOGLE_DRIVE_CLIENT_SECRET` | 使用 Google Drive 时 | Google OAuth 客户端密钥，作为 Secret 保存                                                 |
+| `OAUTH_REDIRECT_BASE_URL`    | OAuth 按需配置       | 公开访问基准地址，例如 `https://2fa.example.com`；自定义域名推荐明确设置                  |
+| `ENVIRONMENT`                | 标准配置已提供       | 顶层为 `production`，开发为 `development`；影响日志和静态资源缓存策略                     |
+| `SW_VERSION`                 | 标准配置已提供       | Service Worker 缓存版本，由部署脚本注入；不是应用发布版本号                               |
+| `LOG_LEVEL`                  | 可选                 | `DEBUG`、`INFO`、`WARN`、`ERROR` 或 `FATAL`。生产默认 INFO，开发默认 DEBUG                |
 | `LOG_REMOTE_ENDPOINT`        | 可选                 | 配置后将结构化日志以 JSON POST 到指定地址；默认不发送远程日志。仅填写自己信任的日志接收端 |
+
+`OAUTH_REDIRECT_BASE_URL`、`LOG_LEVEL`、`LOG_REMOTE_ENDPOINT` 这类普通变量请写进 `wrangler.toml` 的 `[vars]`（开发环境为 `[env.development.vars]`），或作为 Secret 添加。项目没有启用 `keep_vars`，只在 Dashboard 添加的文本变量会在下一次部署时被移除；Secret 不受影响。
 
 WebDAV、S3 的地址和凭据在应用设置界面配置，不需要新增同名 Worker 环境变量。远程存储的详细申请、回调和授权步骤见[远程存储](Cloud-Storage)。
 
@@ -162,23 +164,23 @@ Cron 根据数据哈希检查变化；没有账户、数据未变化或已有同
 
 `auto` 用于界面语言偏好，请勿用它指定 API 响应语言；API 会将显式传入的 `auto` 视为不支持的语言并回退到英语。
 
-| 语言代码 | 语言 |
-| -------- | ---- |
-| `zh-CN` | 简体中文 |
-| `zh-TW` | 繁体中文 |
-| `en` | 英语 |
-| `ja` | 日语 |
-| `ko` | 韩语 |
-| `de` | 德语 |
-| `fr` | 法语 |
-| `es` | 西班牙语 |
-| `pt-BR` | 巴西葡萄牙语 |
-| `it` | 意大利语 |
-| `ru` | 俄语 |
-| `tr` | 土耳其语 |
-| `id` | 印度尼西亚语 |
-| `vi` | 越南语 |
-| `th` | 泰语 |
+| 语言代码 | 语言         |
+| -------- | ------------ |
+| `zh-CN`  | 简体中文     |
+| `zh-TW`  | 繁体中文     |
+| `en`     | 英语         |
+| `ja`     | 日语         |
+| `ko`     | 韩语         |
+| `de`     | 德语         |
+| `fr`     | 法语         |
+| `es`     | 西班牙语     |
+| `pt-BR`  | 巴西葡萄牙语 |
+| `it`     | 意大利语     |
+| `ru`     | 俄语         |
+| `tr`     | 土耳其语     |
+| `id`     | 印度尼西亚语 |
+| `vi`     | 越南语       |
+| `th`     | 泰语         |
 
 语言列表依据：[共享语言注册表](https://github.com/wuzf/2fa/blob/main/src/shared/languages.js)。请求语言的优先级与回退规则见 [API 参考](API-Reference#认证请求头和响应)。
 

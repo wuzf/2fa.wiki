@@ -99,7 +99,7 @@ KV 备份与 WebDAV、S3、OneDrive、Google Drive 目标的远程副本分开�
 
 ## 多语言与版本
 
-语言注册表 `src/shared/languages.js` 是网页、API、导出、扩展的共享来源，界面偏好支持 `auto`。具体语言代码见[配置参考](Configuration#支持的语言)。网页字典位于 `src/ui/locales/`，扩展有对应 locales，服务器诊断由 `src/utils/i18n.js` / `server-messages.js` 处理。用户账户名称和密钥是数据，不属于翻译对象。新增语言或文案需检查主页面、设置、独立 OTP、离线、导入导出、备份文档、API 错误和扩展等实际入口。
+语言注册表 `src/shared/languages.js` 是网页、API、导出、扩展的共享来源，界面偏好支持 `auto`。具体语言代码见[配置参考](Configuration#支持的语言)。网页字典位于 `src/ui/locales/`，扩展有对应 locales，服务器诊断由 `src/utils/i18n.js` / `server-messages.js` 处理；这些位置只放简体中文、繁体中文和英文源文案，其余 12 种语言的译文以英文原文为键，集中在 `src/shared/locales/*.json`，由三者共用。用户账户名称和密钥是数据，不属于翻译对象。新增语言或文案需检查主页面、设置、独立 OTP、离线、导入导出、备份文档、API 错误和扩展等实际入口。
 
 Worker 应用版本来自根目录 `package.json`，发布脚本同步到页面版本及 README。Service Worker 缓存版本是另一层，用于使部署后的浏览器更新缓存；构建会写入发布版本与构建时间组成的回退值，部署脚本也支持注入版本。浏览器扩展版本独立定义于 `extension/manifest.base.json`，不随 Worker 版本自动递增。详见[开发指南](Development)。
 
