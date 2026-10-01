@@ -8,7 +8,7 @@
 
 Cookie 包含 `HttpOnly; Secure; SameSite=Strict; Path=/`。默认登录有效期 30 天，可通过设置修改为 1～365 天。JWT 使用已存储的密码哈希签名；修改密码会使此前签发的令牌失效。退出登录清除 Cookie，并不建立服务端 JWT 撤销列表，调用者也应删除自己持有的令牌。
 
-JSON 请求使用 `Content-Type: application/json`。消息语言优先级为 `X-Language` → URL 的 `lang` / `language` → `Accept-Language`。无语言信息的 API 请求兼容原有中文响应；不支持的显式语言回退到英语。支持语言见[配置说明](Configuration)。标准 JSON 响应附带 `Content-Language` 以及语言相关 `Vary`，业务记录的名称、账户和密钥不会翻译。
+JSON 请求使用 `Content-Type: application/json`。消息语言优先级为 `X-Language` → URL 的 `lang` / `language` → `Accept-Language`。无语言信息的 API 请求兼容原有中文响应；不支持的显式语言回退到英语。支持语言见[配置说明中的语言代码表](Configuration#支持的语言)。标准 JSON 响应附带 `Content-Language` 以及语言相关 `Vary`，业务记录的名称、账户和密钥不会翻译。
 
 API 没有统一的成功包装：列表可能是裸数组、设置是裸对象，多数变更返回 `success` / `message` / `data`，下载接口返回文件。不要假定每个成功响应都有 `data` 字段。常见错误包含 `error`、`message`、`timestamp`；应用异常还可能含 `statusCode`、`details`。应按 HTTP 状态和结构判断结果，不要匹配本地化的消息文本。
 
