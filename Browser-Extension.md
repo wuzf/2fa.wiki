@@ -65,11 +65,9 @@ HTTP 和 HTTPS 目标验证页面均可显式授权，包括内网 HTTP 地址�
 | 跨设备共享配置 | 不自动同步实例地址、绑定、收藏和离线缓存，各设备分别设置                   |
 | Chrome Android | 本文不承诺标准 Chrome Android 可安装桌面扩展；请以浏览器提供的扩展能力为准 |
 
-**Android 证据边界：** 源码已加入 Firefox Android 适配，Edge Android 也有用户可用反馈。仓库的 2026-09-29 记录在 MuMu 中对 Firefox 156.0.1 / Android 12 和 Edge Canary 144 / Android 15 进行了连接、手动/自动填充、权限撤销和缓存取码等验证。
+**Android 证据边界：** Firefox Android 与 Edge Android 的测试环境、构建版本、覆盖范围及已知限制见[Android 扩展验证记录](https://github.com/wuzf/2fa/blob/main/docs/ANDROID_EXTENSION_TEST.md)。模拟器测试不能替代真机验证；真正断网、软键盘、长期后台运行和商店签名安装/更新是否经过验证，应以该记录为准。
 
-上述模拟器交互使用的是 `1.1.2` 测试构建；最终 `1.2.0` 调整了英文弹窗排版并重新打包，未在模拟器重装复测。Firefox 的复制当时只确认成功提示，Edge 另验证了实际粘贴。该记录未覆盖真实手机、真正断网、软键盘、长期后台运行或商店签名安装/更新。不能把模拟器通过解释成所有 Android 环境或商店版本均已验证。
-
-截至 2026-10-01，Firefox 附加组件商店已公开发布 `1.2.0`，兼容信息同时列出桌面 Firefox 和 Android，最低版本均为 153。Firefox Android 用户可从[附加组件商店](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)安装兼容的签名版本。商店支持安装不代表真实手机交互已完成验证；测试范围仍以[Android 扩展验证记录](https://github.com/wuzf/2fa/blob/main/docs/ANDROID_EXTENSION_TEST.md)为准。
+Firefox Android 用户可从[附加组件商店](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)安装兼容的签名版本；当前发布版本及浏览器兼容要求以商店页面为准。商店支持安装不代表所有真实手机场景均已验证。
 
 ## 权限与数据流
 
@@ -125,7 +123,7 @@ Chrome/Edge 手动版与商店版会分别保存配置，可同时存在，但�
 ## 参考来源
 
 - [安装与使用指南](https://github.com/wuzf/2fa/blob/main/docs/BROWSER_EXTENSION.md)
-- [扩展 1.2.0 更新说明](https://github.com/wuzf/2fa/blob/main/docs/releases/extension-v1.2.0.md)
+- [扩展发布记录](https://github.com/wuzf/2fa/tree/main/docs/releases)
 - [基础 manifest](https://github.com/wuzf/2fa/blob/main/extension/manifest.base.json)
 - [Chrome manifest](https://github.com/wuzf/2fa/blob/main/extension/manifest.chrome.json) / [Edge manifest](https://github.com/wuzf/2fa/blob/main/extension/manifest.edge.json) / [Firefox manifest](https://github.com/wuzf/2fa/blob/main/extension/manifest.firefox.json)
 - [Android 验证记录及限制](https://github.com/wuzf/2fa/blob/main/docs/ANDROID_EXTENSION_TEST.md)

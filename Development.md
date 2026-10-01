@@ -4,7 +4,7 @@
 
 ## 开发环境
 
-推荐使用 **Node.js 24 LTS**；Node.js 22 请使用 **22.12.0 或更新的 22.x**。根目录 `package.json` 没有统一声明 `engines`，不能据此推断旧版 Node 都兼容。当前锁文件中的 Vite 7 要求 `^20.19.0 || >=22.12.0`，Vitest 4、Wrangler、Playwright 等也各有要求；以 `npm ci` 安装的实际依赖为准。扩展 CI 使用 Node 22，发布 CI 使用 Node 24。
+推荐使用[发布 CI](https://github.com/wuzf/2fa/blob/main/.github/workflows/release.yml) 采用的 Node.js LTS；扩展的验证环境见[扩展 CI](https://github.com/wuzf/2fa/blob/main/.github/workflows/extension-checks.yml)。使用 `npm ci` 按锁文件安装依赖，所用 Node.js 版本须满足锁定依赖的运行要求。
 
 需要 Git 和 npm。仅构建、单元测试不需要生产 Cloudflare 凭据；部署或使用 Cloudflare 远程资源时才需要账户授权。不要把日常测试指向保存真实 2FA 账户的生产 KV。
 
@@ -105,7 +105,7 @@ Firefox 包由打包命令生成；上述端到端命令主要验证 Chrome / Ed
 
 Android 开发调试使用电脑连接设备、Android Platform Tools、USB 调试和 Firefox 的 USB 远程调试。构建 `dist/extension/firefox` 后可通过 `web-ext run --target=firefox-android` 临时加载；设备 ID、Firefox 应用包名等参数应按实际设备设置，详见仓库[扩展开发与测试](https://github.com/wuzf/2fa/blob/main/docs/DEVELOPMENT.md#浏览器扩展开发与测试)。临时调试安装不等于商店签名安装。
 
-已有模拟器验证的版本、设备和未覆盖场景记录在[Android 扩展验证记录](https://github.com/wuzf/2fa/blob/main/docs/ANDROID_EXTENSION_TEST.md)：2026-09-29 交互验证使用 `1.1.2` 测试构建，最终 `1.2.0` 未在模拟器重新安装复测。复用该记录时保留其证据范围，不将桌面浏览器的小视口测试当作 Android 实机验证。
+已验证的版本、设备及未覆盖场景见[Android 扩展验证记录](https://github.com/wuzf/2fa/blob/main/docs/ANDROID_EXTENSION_TEST.md)。复用记录时应保留其证据范围，不应推断未覆盖的版本、设备或安装方式已经验证，也不要将桌面浏览器的小视口测试当作 Android 实机验证。
 
 ## 构建产物
 
@@ -131,7 +131,7 @@ Android 开发调试使用电脑连接设备、Android Platform Tools、USB 调�
 4. 通过后更新根 `package.json` / `package-lock.json`，同步 `src/utils/version.js` 以及中英文 README 版本徽章，执行版本一致性自检，然后创建版本提交和对应 tag。
 5. 核对提交和 tag 后推送本次发布 tag。GitHub `Publish release` 工作流会再次安装、检查、构建、打包并发布 GitHub Release 附件和说明。
 
-发布工作流只接受 `vX.Y.Z` 形式的稳定版本 tag，使用 Node 24、`npm ci --ignore-scripts`，随后执行与发布脚本一致的检查。GitHub Release 发布和 Cloudflare Worker 部署是两件事；用户或维护者仍需按部署流程更新 Worker。扩展商店上架同样不由这一步自动完成。
+发布工作流只接受 `vX.Y.Z` 形式的稳定版本 tag，使用 `npm ci --ignore-scripts` 安装依赖，随后执行与发布脚本一致的检查。GitHub Release 发布和 Cloudflare Worker 部署是两件事；用户或维护者仍需按部署流程更新 Worker。扩展商店上架同样不由这一步自动完成。
 
 修改版本号时不要只改页面显示。需要同步而不发版可使用 `npm run release:sync`；不要用它替代正常版本检查。保持扩展自己的清单版本与发布包一致，扩展有变更需要单独判断是否递增。
 
@@ -142,7 +142,7 @@ Android 开发调试使用电脑连接设备、Android Platform Tools、USB 调�
 | API / 认证      | 真实路由、参数 schema、HTTP 状态、Cookie / Bearer、语言头、CORS、[API 参考](API-Reference) |
 | 账户写入 / HOTP | 串行存储、KV 旧值、sidecar 合并、409 / 503 处理、备份、离线重放和旧版回滚                  |
 | 导入导出 / 恢复 | TOTP / HOTP 参数不丢失、非标准旧数据、预览与错误提示、格式互转、全库覆盖提示               |
-| UI 文案 / 语言  | 15 种语言字典、独立页面、离线消息、API 诊断、备份文档和扩展                                |
+| UI 文案 / 语言  | 各语言字典、独立页面、离线消息、API 诊断、备份文档和扩展                                |
 | 生成器 / 构建   | 普通及压缩构建、生成脚本中的变量依赖、按需模块缓存、Service Worker 更新                    |
 | 扩展            | 三个目标清单、权限、来源授权、脱机数据、浏览器测试和隐私说明                               |
 

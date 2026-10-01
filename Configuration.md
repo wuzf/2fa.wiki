@@ -28,7 +28,7 @@ binding = "SECRETS_KV"
 
 ### `SECRETS_STORE`
 
-v1.11.0 的标准配置声明：
+标准配置声明以下绑定及初始迁移：
 
 ```toml
 [[durable_objects.bindings]]
@@ -66,7 +66,7 @@ WebDAV、S3 的地址和凭据在应用设置界面配置，不需要新增同�
 
 ### `ACCESS_TOKEN` 是否需要设置
 
-**当前 v1.11.0 不读取 `env.ACCESS_TOKEN`。** 它既不是必填部署项，也不能作为固定 API 密钥登录。旧示例或历史配置中即使保留此变量，也不会参与当前认证。
+**应用不读取 `env.ACCESS_TOKEN`。** 它既不是必填部署项，也不能作为固定 API 密钥登录。旧示例或历史配置中即使保留此变量，也不会参与认证。
 
 管理密码在首次设置页面创建，其哈希保存在 `user_password`。登录后的 JWT 使用该哈希签名，服务端接受登录 Cookie，或 `Authorization: Bearer <登录获得的 JWT>`。无需手动提供 `JWT_SECRET`。接口调用见 [API 参考](API-Reference)。
 
@@ -82,32 +82,14 @@ WebDAV、S3 的地址和凭据在应用设置界面配置，不需要新增同�
 
 ## 环境配置示例
 
-下列片段说明关键配置的层级关系；请合并到仓库已有配置，不要覆盖整个文件或重复添加同名块：
+完整配置以仓库的 [wrangler.toml](https://github.com/wuzf/2fa/blob/main/wrangler.toml) 为基线。下列片段仅展示账户库和开发环境需要调整或保留的项；请修改已有配置中的对应块，不要将片段当作完整配置覆盖文件，也不要重复添加同名块。已有部署须保留原 Worker 名称、生产 KV ID 和完整迁移历史。
+
+`compatibility_date` 控制 Workers 运行时的兼容行为，应沿用仓库配置中的值；它不是部署日期，不要随部署改成当天日期。
 
 ```toml
-name = "2fa"
-main = "src/worker.js"
-compatibility_date = "2024-01-13"
-workers_dev = true
-
 [[kv_namespaces]]
 binding = "SECRETS_KV"
 id = "替换为自己的生产 KV ID"
-
-[[durable_objects.bindings]]
-name = "SECRETS_STORE"
-class_name = "SecretsStore"
-
-[[migrations]]
-tag = "v1"
-new_sqlite_classes = ["SecretsStore"]
-
-[triggers]
-crons = ["0 16 * * *"]
-
-[vars]
-ENVIRONMENT = "production"
-SW_VERSION = "v1"
 
 [env.development]
 name = "2fa-dev"
@@ -126,7 +108,9 @@ ENVIRONMENT = "development"
 SW_VERSION = "v1"
 ```
 
-新建环境时，`kv_namespaces`、Durable Object 绑定和 `vars` 需独立声明；Secrets 也要按环境单独配置。没有自己的迁移列表时会继承顶层迁移。
+开发 Worker 名称和 KV 必须独立于生产环境；不要把生产 KV ID 填入开发绑定。`routes = []` 防止开发环境继承生产路由，也可以改为独立测试域名。首次部署尚无 KV ID 时，可以保留无 ID 的绑定声明，让部署流程创建资源。
+
+`kv_namespaces`、Durable Object 绑定、`vars` 和 Secrets 不会从顶层配置继承，需按环境独立声明或设置；没有自己的迁移列表时会继承顶层迁移。请保留仓库配置中的生产绑定及变量，并合并上游新增项。
 
 ```bash
 npx wrangler secret put ENCRYPTION_KEY --env development
@@ -173,7 +157,7 @@ Cron 根据数据哈希检查变化；没有账户、数据未变化或已有同
 
 ## 支持的语言
 
-应用设置中的 `language` 可设为 `auto`（跟随浏览器），或以下 15 种语言代码。通过 API 的 `X-Language` 请求头或 `lang` 查询参数指定响应语言时，可使用表中的代码，例如 `X-Language: en` 或 `?lang=zh-TW`。
+应用设置中的 `language` 可设为 `auto`（跟随浏览器），或以下语言代码。通过 API 的 `X-Language` 请求头或 `lang` 查询参数指定响应语言时，可使用表中的代码，例如 `X-Language: en` 或 `?lang=zh-TW`。
 
 `auto` 用于界面语言偏好，请勿用它指定 API 响应语言；API 会将显式传入的 `auto` 视为不支持的语言并回退到英语。
 

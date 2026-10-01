@@ -23,7 +23,7 @@
 | 登录密码         | 首次设置时创建，登录和修改密码时验证。                                                      | 不用于解密存储数据。                                                       |
 | 会话 JWT         | 登录后颁发；网页通过 `auth_token` Cookie 使用，API 也接受有效 JWT 的 Authorization header。 | 它是登录凭据，需按密码保护；不是 OTP 密钥。                                |
 | `ENCRYPTION_KEY` | Base64 编码的随机 32 字节 AES 密钥，供 Worker 加解密。                                      | 不能代替登录密码，密码重置也不能找回它。                                   |
-| `ACCESS_TOKEN`   | v1.11.0 源码认证路径没有读取此环境变量。                                                    | 设置它不能建立当前版本的登录认证，也不能直接作为 Bearer 凭据访问管理 API。 |
+| `ACCESS_TOKEN`   | 认证实现不读取此环境变量。                                                                  | 设置它不能建立登录认证，也不能直接作为 Bearer 凭据访问管理 API。         |
 
 OAuth 网盘的 `access_token` / `refresh_token` 是 Google/Microsoft 颁发给应用的访问凭据，与旧说明可能提到的 Worker `ACCESS_TOKEN` 环境变量不是同一件事。
 
