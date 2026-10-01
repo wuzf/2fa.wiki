@@ -35,7 +35,7 @@ OAuth 网盘的 `access_token` / `refresh_token` 是 Google/Microsoft 颁发给�
 
 Cookie 带有 `HttpOnly`、`Secure` 和 `SameSite=Strict`。默认会话有效期 30 天，设置允许 1–365 天；接近到期的有效会话可续期。HttpOnly 限制脚本直接读取 Cookie，并不能阻止有执行权限的恶意页面脚本代表用户访问已登录 API。
 
-修改密码会更换密码哈希，因此原 JWT 随旧签名密钥失效。退出登录主要清除当前浏览器会话和页面状态，并不等于在服务端撤销所有已经复制的 JWT；怀疑令牌泄露时，应修改密码并检查设备和部署权限。
+修改密码会更换密码哈希，因此读取到新哈希的认证请求会拒绝原 JWT。认证直接读取 Workers KV，密码变更或管理员重置可能存在传播延迟，不保证各边缘节点同时失效。退出登录主要清除当前浏览器会话和页面状态，并不等于在服务端撤销所有已经复制的 JWT；怀疑令牌泄露时，应修改密码并检查设备和部署权限。
 
 项目对登录、敏感操作等提供速率限制，但它不构成防止所有暴力尝试、分布式滥用或部署账号入侵的保证。实际参数和请求方式见[API 参考](API-Reference)。
 
@@ -71,7 +71,9 @@ Cookie 带有 `HttpOnly`、`Secure` 和 `SameSite=Strict`。默认会话有效�
 
 二维码、TXT 的 `otpauth://` 链接、CSV/JSON/HTML 导出也应按长期密钥保管。公开 URL 或导出一旦泄露，仅删除链接或等待验证码过期不足以恢复安全；需在对应网站重新绑定 2FA，废止原密钥。
 
-日志可能包含服务名称、账号、目标地址和错误信息；调试级别尤其可能记录更多上下文。发布诊断日志前，应检查并移除账号信息、密钥、会话令牌、OAuth 返回参数以及备份正文。不要把生产日志完整粘贴到公开问题中。
+日志默认写入 Worker 控制台；设置 `LOG_REMOTE_ENDPOINT` 后，还会将符合日志级别的日志以 JSON POST 发送到指定地址。生产默认的 `INFO` 级别已记录完整请求 URL 和响应头，`/otp/<密钥>`、OAuth 回调参数以及登录或续期响应中的 `Set-Cookie` 都可能进入日志。请求头中的 `Authorization`、`Cookie`、`X-API-Key` 会脱敏，但响应头和 URL 没有同等脱敏处理。
+
+日志还可能包含服务名称、账号、目标地址和错误信息；调试级别会记录更多上下文。应限制控制台及远程日志端点的访问权限；发布诊断日志前，检查并移除账号信息、密钥、会话令牌、OAuth 返回参数以及备份正文。不要把生产日志完整粘贴到公开问题中。日志配置见[配置参考](Configuration)。
 
 ## 事件处理
 
@@ -83,6 +85,6 @@ Cookie 带有 `HttpOnly`、`Secure` 和 `SameSite=Strict`。默认会话有效�
 | 设备遗失                | 封锁设备与账号访问、修改实例密码，按离线密钥可能已暴露评估是否重绑各账号。                                  |
 | 发现项目漏洞            | 不在公开问题中附上真实密钥、可用令牌或生产备份；先使用仓库实际提供的私密安全报告渠道联系维护者。            |
 
-源码依据：[身份认证](https://github.com/wuzf/2fa/blob/main/src/utils/auth.js)、[密码修改](https://github.com/wuzf/2fa/blob/main/src/api/password.js)、[数据加密](https://github.com/wuzf/2fa/blob/main/src/utils/encryption.js)、[本地缓存](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/core.js)、[离线队列](https://github.com/wuzf/2fa/blob/main/src/ui/serviceworker.js)、[安全响应头](https://github.com/wuzf/2fa/blob/main/src/utils/security.js)。
+源码依据：[身份认证](https://github.com/wuzf/2fa/blob/main/src/utils/auth.js)、[密码修改](https://github.com/wuzf/2fa/blob/main/src/api/password.js)、[数据加密](https://github.com/wuzf/2fa/blob/main/src/utils/encryption.js)、[本地缓存](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/core.js)、[离线队列](https://github.com/wuzf/2fa/blob/main/src/ui/serviceworker.js)、[安全响应头](https://github.com/wuzf/2fa/blob/main/src/utils/security.js)、[请求与远程日志](https://github.com/wuzf/2fa/blob/main/src/utils/logger.js)。
 
 [返回首页](Home) · [配置参考](Configuration) · [备份与恢复](Backup-and-Restore) · [常见问题](FAQ)

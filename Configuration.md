@@ -61,6 +61,7 @@ DO 保存账户和计数器的最新写入副本，每次写入也同步到 KV�
 | `ENVIRONMENT`                | 标准配置已提供       | 顶层为 `production`，开发为 `development`；影响日志和静态资源缓存策略      |
 | `SW_VERSION`                 | 标准配置已提供       | Service Worker 缓存版本，由部署脚本注入；不是应用发布版本号                |
 | `LOG_LEVEL`                  | 可选                 | `DEBUG`、`INFO`、`WARN`、`ERROR` 或 `FATAL`。生产默认 INFO，开发默认 DEBUG |
+| `LOG_REMOTE_ENDPOINT`        | 可选                 | 配置后将结构化日志以 JSON POST 到指定地址；默认不发送远程日志。仅填写自己信任的日志接收端 |
 
 WebDAV、S3 的地址和凭据在应用设置界面配置，不需要新增同名 Worker 环境变量。远程存储的详细申请、回调和授权步骤见[远程存储](Cloud-Storage)。
 
@@ -183,6 +184,6 @@ Cron 根据数据哈希检查变化；没有账户、数据未变化或已有同
 
 ## CORS 与自定义域名
 
-普通网页请求按当前请求 Host 动态匹配同源来源，无需设置 `CORS_ORIGIN` 一类变量。自定义域名推荐通过 Cloudflare 原生路由绑定；代理若改写 Host 或来源，可能使请求被拒绝。浏览器扩展有独立的授权流程，见[浏览器扩展](Browser-Extension)。
+普通 API 的 CORS 允许列表按请求 `Host` 生成，包含 `https://<Host>` 和 `http://<Host>`；本地 `localhost` / `127.0.0.1` 还兼容不同开发端口。无需设置 `CORS_ORIGIN` 一类变量。自定义域名推荐通过 Cloudflare 原生路由绑定；代理若改写 Host 或来源，可能使浏览器跨域访问失败。CORS 不代替登录认证，具体响应规则见 [API 参考](API-Reference#认证请求头和响应)。浏览器扩展有独立的授权流程，见[浏览器扩展](Browser-Extension)。
 
 依据：[标准配置](https://github.com/wuzf/2fa/blob/main/wrangler.toml) · [认证实现](https://github.com/wuzf/2fa/blob/main/src/utils/auth.js) · [加密实现](https://github.com/wuzf/2fa/blob/main/src/utils/encryption.js) · [设置校验](https://github.com/wuzf/2fa/blob/main/src/api/settings.js) · [存储协调](https://github.com/wuzf/2fa/blob/main/src/storage/secrets-store.js)。

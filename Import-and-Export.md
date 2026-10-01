@@ -29,7 +29,7 @@
 | FreeOTP+                            | 明文 JSON，包含 `tokens`                                                  | 与 FreeOTP 原版加密备份是不同格式                                                                |
 | FreeOTP 原版                        | 支持识别的 Java 序列化加密备份                                            | 需输入该备份的密码；识别与解密成功后才能导入                                                     |
 | TOTP Authenticator                  | 支持识别的 Base64 加密备份                                                | 需输入该备份的密码                                                                               |
-| Authenticator Pro                   | 明文 `.authpro` / JSON，包含 `Authenticators`                             | 不支持所有加密变体                                                                               |
+| Authenticator Pro                   | 明文 `.authpro` / JSON，包含 `Authenticators`                             | 不支持其加密备份直接解密                                                                         |
 | Proton Authenticator                | 明文 JSON，包含 `entries[].content.uri`                                   | 对应条目必须提供 OTPAuth URI                                                                     |
 | Ente Auth                           | OTPAuth TXT；HTML / `.html.txt` 仅建议用于 TOTP                           | HOTP 请用带 `counter` 的 TXT；TXT URI 中 `codeDisplay.trashed` 为真的条目会跳过，HTML 不作此过滤 |
 
@@ -40,6 +40,8 @@
 Ente HTML 解析路径目前不读取 HOTP 的 `counter`，即使源文件列出该值，也会在导入时回落到 0。HOTP 不要通过这一路径迁移，应使用明确包含原计数器的 OTPAuth TXT，并在导入后核对；HTML 来源中的已删除条目也需自行排除。
 
 项目支持 TOTP/HOTP、6/8 位、SHA1/SHA256/SHA512；新增 TOTP 支持 30/60/120 秒。来源格式里的其他参数不保证能保留或使用，特殊类型如 Steam Guard 不能按普通 TOTP 迁移。
+
+当前 1.11.0 的普通 `otpauth://hotp/` 二维码经扫码或图片识别后会被按 TOTP 保存，见[日常使用](User-Guide)中的已知限制。HOTP 迁移请使用「批量导入」中的标准 OTPAuth TXT 或本项目 JSON，明确保留原 `counter`，并在导入后核对类型和计数器；下节 Google 迁移二维码使用另一条解析流程。
 
 ## Google Authenticator 迁移二维码
 
@@ -112,5 +114,6 @@ Google 迁移协议没有自定义 TOTP 周期字段，不能用它完整保存 
 - [加密格式解密](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/import/crypto.js)
 - [导出格式实现](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/export.js)
 - [Google 迁移编解码](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/googleMigration.js)
+- [普通二维码解析](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/qrcode.js)
 
 [返回首页](Home) · [日常使用](User-Guide) · [备份与还原](Backup-and-Restore)

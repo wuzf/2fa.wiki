@@ -108,11 +108,13 @@ npm run deploy
 
 | 命令                     | 行为                                      |
 | ------------------------ | ----------------------------------------- |
-| `npm run deploy`         | 部署顶层生产配置，使用时间戳缓存版本      |
+| `npm run deploy`         | 默认部署顶层生产配置，使用时间戳缓存版本  |
 | `npm run deploy:git`     | 使用 Git 提交生成缓存版本                 |
 | `npm run deploy:package` | 使用 `package.json` 版本生成缓存版本      |
 | `npm run deploy:dev`     | 部署 `development` 环境                   |
 | `npm run dev`            | 启动本地开发，默认选择 `development` 环境 |
+
+部署环境按显式 `--env`、环境变量 `CLOUDFLARE_ENV` 的顺序选择，两者均未设置时才使用顶层生产配置。例如 `npm run deploy -- --env development` 与 `deploy:dev` 都明确选择开发环境；执行生产部署前应确认终端或构建平台未设置其他 `CLOUDFLARE_ENV`。
 
 常规重复部署推荐时间戳策略；应用代码改变但包版本不变时，`deploy:package` 可能沿用相同缓存版本。
 

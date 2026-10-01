@@ -12,7 +12,7 @@ JSON 请求使用 `Content-Type: application/json`。消息语言优先级为 `X
 
 API 没有统一的成功包装：列表可能是裸数组、设置是裸对象，多数变更返回 `success` / `message` / `data`，下载接口返回文件。不要假定每个成功响应都有 `data` 字段。常见错误包含 `error`、`message`、`timestamp`；应用异常还可能含 `statusCode`、`details`。应按 HTTP 状态和结构判断结果，不要匹配本地化的消息文本。
 
-标准 CORS 以请求 `Host` 对应的来源为准，本地 `localhost` / `127.0.0.1` 还允许开发端口。允许的预检方法是 `GET, POST, PUT, DELETE, OPTIONS`，请求头为 `Content-Type, Authorization, X-Requested-With, X-Language`。合格的 `OPTIONS` 预检返回 204，拒绝的来源返回 403。部分文件下载和模块响应仍显式返回 `Access-Control-Allow-Origin: *`，但这不表示整套 API 开放任意来源的 Cookie 调用，也不绕过路由认证。服务端脚本不受浏览器 CORS 约束。
+标准 CORS 接受 `http://<Host>` 和 `https://<Host>`，本地 `localhost` / `127.0.0.1` 还允许这两个本地主机名及不同开发端口。允许的预检方法是 `GET, POST, PUT, DELETE, OPTIONS`，请求头为 `Content-Type, Authorization, X-Requested-With, X-Language`。合格的 `OPTIONS` 预检返回 204，拒绝的来源返回 403。部分文件下载和模块响应仍显式返回 `Access-Control-Allow-Origin: *`，但这不表示整套 API 开放任意来源的 Cookie 调用，也不绕过路由认证。服务端脚本不受浏览器 CORS 约束。
 
 接近过期时，受保护 API 的响应可能带 `X-Token-Refresh-Needed: true` 和 `X-Token-Remaining-Days`；客户端再调用刷新接口。阈值是 `max(1, floor(jwtExpiryDays / 4))` 天，默认 7 天，并非每次请求自动换发令牌。
 
@@ -136,9 +136,9 @@ const secrets = await response.json(); // 数组，包含明文密钥；不要�
 | `algorithm` | `SHA1`、`SHA256`、`SHA512`，默认 `SHA1`                |
 | `counter`   | HOTP 非负安全整数，默认 `0`                            |
 
-新增成功返回 201，记录位于 `data.secret`，`id` 由服务器生成。服务名、账户、密钥重复返回 409。GET 返回裸数组，包含生成验证码所需的明文密钥及有效 HOTP 计数器，带 `Cache-Control: no-store`。
+新增成功返回 201，记录位于 `data.secret`，`id` 由服务器生成。服务名、账户、密钥重复返回 409；单条新增的该类 409 响应还包含 `details.identical`，表示现有记录的 OTP 类型、位数、算法及 TOTP 周期是否也一致，该标记不比较 HOTP 计数器。GET 返回裸数组，包含生成验证码所需的明文密钥及有效 HOTP 计数器，带 `Cache-Control: no-store`。
 
-PUT 的路径 ID 必须 URL 编码。提交时仍需要 `name` 和 `secret`；省略或为 `null` 的可选字段按当前记录合并，再整体校验。已有非标准 TOTP 周期可以原样保留，以便修改名称等字段；这不代表新增时接受任意周期。变更 HOTP 密钥、位数或算法且省略 `counter` 时，计数器从 0 开始；切换类型也会重置相应的类型专用默认值。常规更新没有通用版本号或 `If-Match` 冲突检查。
+PUT 的路径 ID 必须 URL 编码。提交时仍需要 `name` 和 `secret`；省略或为 `null` 的可选字段按当前记录合并，再整体校验。已有非标准 TOTP 周期可以原样保留，以便修改名称等字段；这不代表新增时接受任意周期。变更 HOTP 密钥、位数或算法且省略 `counter` 时，计数器从 0 开始；切换类型也会重置相应的类型专用默认值。HOTP 生成参数保持不变时，显式提交低于当前有效值的 `counter` 会返回 409，不能用旧编辑表单回退计数器。常规更新没有通用版本号或 `If-Match` 冲突检查。
 
 批量新增请求为 `{"secrets":[...],"immediateBackup":true}`，单次 1～100 条，逐条验证并报告 `successCount`、`failCount`、`totalCount`、`results`。HTTP 200 不代表所有条目都成功。分片客户端可提供从 1 开始的 `chunkIndex`、`chunkCount`；只有满 100 条且确有后续片的中间片才跳过即时备份，最终片正常触发备份。
 
@@ -158,7 +158,7 @@ HOTP 递增必须提交从最近列表读取的快照，避免旧客户端覆盖
 
 调用 `POST /api/secrets/{id}/counter`。上面的 namespace 文本是说明占位值，实际请求必须使用当前记录值。成功结果在 `data` 中包含 `secret`、`id`、递增后的 `counter`、`idempotent: false`。生成参数或计数器不一致返回 409；刷新账户后再判断下一步，不要盲目重复递增。该接口不属于离线队列可重放操作。
 
-当前实现将 HOTP 递增写入独立 sidecar 记录，GET、备份和导出读取合并后的有效值。回滚到不认识 sidecar 的旧版本前，先停止所有设备写入并完成备份，然后在仍运行当前版本时调用：
+当前实现将 HOTP 递增写入独立 sidecar 记录，GET 列表和服务端创建备份时读取合并后的有效值。`POST /api/secrets/export` 使用请求中的账户快照，导出前应重新读取列表以取得最新计数器。回滚到不认识 sidecar 的旧版本前，先停止所有设备写入并完成备份，然后在仍运行当前版本时调用：
 
 ```js
 const response = await fetch("/api/secrets/counters/compact", {
@@ -246,7 +246,7 @@ OTP 查询参数支持 `type=TOTP|HOTP`、`digits=6|8`、`period=30|60|120`、`a
 | 500       | 存储、解密、配置或外部服务处理失败                        | 查 Worker 日志，先排除配置与密钥问题 |
 | 503       | 未绑定 KV、未设置密码、存储协调服务不可达或离线操作不支持 | 按响应定位；不能假定写入未发生       |
 
-限流由各处理器采用不同预设，不是所有路由统一每分钟 30 次。登录默认 5 次/分钟，敏感操作通常 10 次/分钟，批量导入 20 次/5 分钟。限流响应包含 `Retry-After`、`X-RateLimit-Limit`、`X-RateLimit-Remaining`、`X-RateLimit-Reset`（Unix 毫秒）等。
+限流由各处理器采用不同预设，不是所有路由统一每分钟 30 次。登录默认 5 次/分钟，敏感操作通常 10 次/分钟，批量导入 20 次/5 分钟。登录、保存设置、批量导入等直接以客户端 IP 为键的接口共享计数；账户导出使用 `export:<IP>` 独立计数，不能假定每个端点各有独立额度。限流响应包含 `Retry-After`、`X-RateLimit-Limit`、`X-RateLimit-Remaining`、`X-RateLimit-Reset`（Unix 毫秒）等。
 
 已绑定 `SECRETS_STORE` 但调用发生通信异常时，写请求返回 503「无法确认本次修改是否已保存」，不会直接改走 KV 重试写入；应先刷新确认。读请求可以回退 KV，但可能读到较旧数据。离线 202 和部分离线 503 来自浏览器 Service Worker，直接调用服务器时不会出现同样的本地队列行为。
 

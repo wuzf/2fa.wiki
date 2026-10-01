@@ -129,7 +129,7 @@ Android 开发调试使用电脑连接设备、Android Platform Tools、USB 调�
 2. 运行 `npm run release:patch`、`release:minor`、`release:major`，或 `node scripts/release.js X.Y.Z`。
 3. 脚本先执行 lint、全量测试、Worker 构建和扩展打包；失败在改版本、提交、建 tag 之前停止。
 4. 通过后更新根 `package.json` / `package-lock.json`，同步 `src/utils/version.js` 以及中英文 README 版本徽章，执行版本一致性自检，然后创建版本提交和对应 tag。
-5. 核对提交和 tag 后推送本次发布 tag。GitHub `Publish release` 工作流会再次安装、检查、构建、打包并发布 GitHub Release 附件和说明。
+5. 核对提交和 tag 后，按脚本提示用 `git push --atomic origin HEAD vX.Y.Z` 同时推送当前分支和本次发布 tag（替换为实际版本）。只推 tag 不会更新远程分支。GitHub `Publish release` 工作流会再次安装、检查、构建、打包并发布 GitHub Release 附件和说明。
 
 发布工作流只接受 `vX.Y.Z` 形式的稳定版本 tag，使用 `npm ci --ignore-scripts` 安装依赖，随后执行与发布脚本一致的检查。GitHub Release 发布和 Cloudflare Worker 部署是两件事；用户或维护者仍需按部署流程更新 Worker。扩展商店上架同样不由这一步自动完成。
 

@@ -57,9 +57,9 @@ jobs:
 
 ### 同步会保留什么
 
-同步以目标上游源码为基础，合并已有 Worker 名称、KV ID、路由、Cron、相应变量，以及 Durable Object 迁移历史；仓库原有工作流文件会保留。Cloudflare 上现存的 Secrets 继续供同一个 Worker 使用。
+同步以目标上游源码为基础，保留顶层 Worker 名称、`SECRETS_KV` ID、路由、Cron 和变量，以及 `development` 环境的名称、`SECRETS_KV` ID、变量与单行 `routes` 配置（如 `routes = []`）；`SW_VERSION` 使用上游值，部署时重新注入。Durable Object 迁移历史单独合并，仓库原有工作流文件会保留。Cloudflare 上现存的 Secrets 继续供同一个 Worker 使用。
 
-它不是保留任意本地源码修改的三方合并：自行修改的应用文件可能被上游覆盖。定制源码应先提交并备份，使用自己的分支合并流程。特殊部署项也应核对运行摘要，不能仅因工作流成功就认定所有定制项都保留。
+它不是保留任意本地源码修改的三方合并：自行修改的应用文件可能被上游覆盖。定制源码应先提交并备份，使用自己的分支合并流程。自建环境（如 `staging`）的完整配置、额外绑定和 `development` 的多行路由不在上述常规保留范围内；使用这些定制项时应先备份并采用手工合并流程，不能仅因工作流成功就认定它们已保留。
 
 ## 命令行升级
 
@@ -181,4 +181,4 @@ console.log(response.status, result);
 
 升级完成后应检查登录、账户数量、测试验证码、HOTP 计数器、备份列表和最新部署提交；备份恢复会覆盖当前数据，不应作为常规升级验证手段。浏览器缓存问题见 [PWA](PWA)，更多排错见[常见问题](FAQ)。
 
-依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。
+依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [部署配置合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-wrangler-config.js) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。
