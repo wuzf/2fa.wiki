@@ -1,0 +1,106 @@
+# 导入与导出
+
+批量导入用于把其他验证器中的账户加入当前实例；批量导出用于迁移或保存可读副本。恢复服务器历史快照请使用[备份与还原](Backup-and-Restore)，不要把两种入口混用。
+
+## 导入步骤
+
+1. 从来源验证器导出受支持的文件，保留原始副本。
+2. 在本项目中打开悬浮菜单 →“批量导入”，选择文件或粘贴内容。
+3. 查看预览中的服务、账户和参数，以及有效、无效、跳过的数量。需要密码的格式先解密，再核对预览。
+4. 执行导入，等待成功/失败汇总。大批量导入会分批发送，部分完成后可按界面提示继续剩余项。
+5. 在列表中抽查账户，并用真实目标网站完成一次验证。确认迁移成功后再处理旧验证器。
+
+导入是添加账户，不会自动把整个列表替换为文件内容。重复项和不合法参数以导入结果为准；网络超时也不必然表示服务器没有保存。遇到中断时先检查当前列表和“未同步更改”，避免反复整批导入。
+
+## 已实现的导入格式
+
+以下范围依据当前解析器，文件必须具备对应的数据结构；仅修改后缀不能使任意文件兼容。
+
+| 来源/格式                           | 可导入内容                                                                | 限制                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| 通用 OTPAuth TXT                    | 每行一个 `otpauth://totp/…` 或 `otpauth://hotp/…` URI                     | 必须包含有效密钥和服务名称                                      |
+| 本项目 JSON、CSV、HTML              | 本项目批量导出的文件                                                      | CSV/HTML 支持项目各语言的表头；不是任意网页或任意 CSV           |
+| Google Authenticator                | `otpauth-migration://` 迁移二维码                                         | 使用扫码/图片识别入口，见下节                                   |
+| Aegis                               | 明文 JSON，包含 `db.entries`                                              | 不支持其加密保险库的直接解密                                    |
+| 2FAS                                | 明文 `.2fas` / JSON，包含 `services`                                      | 不支持加密的 `.2fas` 直接解密                                   |
+| Bitwarden / Bitwarden Authenticator | 含 `items[].login.totp` 的明文 JSON，或 Authenticator 的 `login_totp` CSV | 仅迁移 OTP 项；没有 TOTP 字段的密码库条目会跳过；不导入登录密码 |
+| LastPass Authenticator              | 明文 JSON，包含 `accounts`                                                | 对应解析路径按 TOTP 导入                                        |
+| andOTP                              | 明文 JSON 数组或兼容的 `accounts` 包装                                    | 不支持其加密备份直接解密                                        |
+| FreeOTP+                            | 明文 JSON，包含 `tokens`                                                  | 与 FreeOTP 原版加密备份是不同格式                               |
+| FreeOTP 原版                        | 支持识别的 Java 序列化加密备份                                            | 需输入该备份的密码；识别与解密成功后才能导入                    |
+| TOTP Authenticator                  | 支持识别的 Base64 加密备份                                                | 需输入该备份的密码                                              |
+| Authenticator Pro                   | 明文 `.authpro` / JSON，包含 `Authenticators`                             | 不支持所有加密变体                                              |
+| Proton Authenticator                | 明文 JSON，包含 `entries[].content.uri`                                   | 对应条目必须提供 OTPAuth URI                                    |
+| Ente Auth                           | OTPAuth TXT、支持结构的 HTML / `.html.txt` 导出                           | 不支持任意加密格式；带 `trashed` 删除标记的条目会跳过           |
+
+文件选择器允许 `.txt`、`.csv`、`.json`、`.html`、`.htm`、`.2fas`、`.xml`、`.authpro`、`.encrypt` 等后缀，实际支持由内容解析器决定。尤其不能把允许选择 `.xml` 理解成支持所有验证器的 XML 备份。
+
+当前提供密码解密界面的导入实现是 FreeOTP 原版和 TOTP Authenticator。其他来源若只有加密导出，应先在其原应用中导出受支持的明文格式，再导入本项目。备份密码、管理密码与服务器 `ENCRYPTION_KEY` 是不同用途的凭据。
+
+项目支持 TOTP/HOTP、6/8 位、SHA1/SHA256/SHA512；新增 TOTP 支持 30/60/120 秒。来源格式里的其他参数不保证能保留或使用，特殊类型如 Steam Guard 不能按普通 TOTP 迁移。
+
+## Google Authenticator 迁移二维码
+
+**导入到本项目：** 在 Google Authenticator 中选择导出账户，打开本项目的扫码或图片识别功能。识别 `otpauth-migration://` 后，会展示该二维码内的账户供勾选确认。来源生成多个二维码时，应逐个处理并核对最终数量，不能只扫描第一页。
+
+**从本项目导出：** 打开“批量导出” → Google Authenticator，勾选需要迁移的账户。当前每个二维码最多装入 10 个账户，超过时分多页；在目标验证器中按页面顺序完成全部扫描。
+
+Google 迁移协议没有自定义 TOTP 周期字段，不能用它完整保存 60/120 秒等非默认周期。需要完整保留这类参数时，优先使用本项目 JSON 或标准 OTPAuth URI。HOTP 迁移后还应核对计数器，不能同时继续在多个验证器中消耗同一账户。
+
+迁移二维码含有长期有效的种子，不能当作一次性验证码分享。不要上传到公共二维码识别网站。
+
+## 选择导出格式
+
+打开悬浮菜单 →“批量导出”，选择格式及导出顺序。标准 TXT/JSON/CSV/HTML 在线时优先使用后端统一生成；离线、网络失败或请求体过大等可回退到浏览器本地兼容导出。登录失效等错误仍需按提示处理。
+
+| 目的                                    | 建议格式                                         |
+| --------------------------------------- | ------------------------------------------------ |
+| 在本项目中重新导入，保留账户及 OTP 参数 | JSON                                             |
+| 迁往支持 OTPAuth 的应用                 | TXT，每行一个标准 URI                            |
+| 在表格软件中整理或核对                  | CSV                                              |
+| 保存便于阅读、打印或查看二维码的文档    | HTML                                             |
+| 用手机直接扫码迁移                      | Google Authenticator 迁移二维码，注意周期限制    |
+| 迁往特定应用                            | 选择对应应用的导出选项，并在目标应用核对导入结果 |
+
+特定应用导出包括 Aegis、2FAS、andOTP、FreeOTP+、FreeOTP 原版、LastPass Authenticator、Proton Authenticator、Authenticator Pro、Bitwarden Authenticator，以及供 Ente Auth、WinAuth 等使用的 OTPAuth TXT。部分选项提供原生文件和 TXT 两种子格式。
+
+需要注意的格式限制：
+
+- FreeOTP 原版导出需要指定密码，生成其兼容的加密备份。
+- TOTP Authenticator 导出需要指定密码，当前只允许 SHA1 TOTP；包含 HOTP 或其他算法时会拒绝导出。
+- LastPass 导出不能保留 HOTP 计数器；列表含 HOTP 时会提示改用 JSON、Aegis 或 FreeOTP。
+- 不同应用对名称、图标、文件夹、标签和高级参数的支持不同，本项目的导出不是各应用完整配置的镜像。
+- 被页面隐藏的无效/不支持记录不会进入普通批量导出，导出窗口会提示数量；需要原始快照时使用[备份与还原](Backup-and-Restore)。
+
+设置中的“默认导出格式”支持 TXT/JSON/CSV/HTML，既控制默认导出按钮，也用于之后新建自动备份的格式。已存在的备份不会因为切换设置而自动转换。
+
+## 导出文件的敏感性
+
+普通 TXT、JSON、CSV、HTML、二维码以及多数应用专用导出都包含可恢复的原始密钥，应按密码库级别保存。服务器配置了 `ENCRYPTION_KEY`，也不会使普通批量导出自动变成加密文件。只有明确要求设置导出密码的专用格式才使用对应加密。
+
+服务器自动备份和远程备份的加密规则另见[备份与还原](Backup-and-Restore)：配置 `ENCRYPTION_KEY` 后生成的加密备份需要保留同一个服务器密钥。此类文件应走还原入口，而不是期待普通导入框用管理密码解密。
+
+迁移完成前保留一份可用副本；临时下载到共享设备或普通同步目录中的明文文件，在验证迁移后及时妥善处理。不要把导出文件提交到 Git 仓库。
+
+## 排查导入失败
+
+| 提示/现象             | 处理                                                               |
+| --------------------- | ------------------------------------------------------------------ |
+| 无有效数据、未知 JSON | 核对上表的数据结构；确认不是来源应用的加密导出                     |
+| Base32 无效           | 确认是种子而非验证码、恢复码或密码；不要删改来源文件的参数         |
+| 个别条目被跳过        | 检查是否缺少 OTP 字段，或被来源标记为已删除                        |
+| 参数不支持            | 核对类型、位数、周期、算法和 HOTP 计数器；保留来源原件             |
+| 部分导入后中断        | 查看成功/失败汇总，使用“继续导入剩余项”，并检查已保存的条目        |
+| 显示已保存离线操作    | 目前只进入本机队列，恢复网络和登录后还需要同步，见[PWA](PWA)       |
+| 密码解密失败          | 输入来源备份的密码，确认格式受支持；本项目管理密码不是通用解密密码 |
+
+## 参考来源
+
+- [导入流程与分批处理](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/import/core.js)
+- [JSON/CSV 解析器](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/import/parsers.js)
+- [HTML 解析器](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/import/htmlParser.js)
+- [加密格式解密](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/import/crypto.js)
+- [导出格式实现](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/export.js)
+- [Google 迁移编解码](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/googleMigration.js)
+
+[返回首页](Home) · [日常使用](User-Guide) · [备份与还原](Backup-and-Restore)

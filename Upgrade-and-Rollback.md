@@ -1,0 +1,182 @@
+# 升级与回滚
+
+本文适用于主项目 **v1.11.0**，按 2026-10-01 的代码核对。升级会继续使用现有 Worker、KV 和 Secrets。保留原始 `ENCRYPTION_KEY`、账户库 ID、自定义域名和迁移历史，是数据能够继续读取的前提。
+
+## 操作前准备
+
+1. 在应用中导出一份最新本地备份，按[备份与恢复](Backup-and-Restore)确认能解析，记录账户数量；HOTP 用户同时核对计数器。
+2. 记录当前应用版本、线上部署的 Git 提交和 `SECRETS_KV` 绑定；保存本地部署配置和原始 `ENCRYPTION_KEY`。
+3. 阅读目标版本的发布说明，检查新增绑定和迁移要求。
+
+正常升级不要删除或重建 Worker、GitHub 仓库和 KV，也不要重新生成加密密钥。备份用于出现问题时恢复，普通升级不需要导入或恢复一次备份。
+
+**从 v1.11.0 之前升级、回滚到 v1.11.0 之前，以及回滚后再次升级时，部署生效的前后各约一分钟内停止所有账户修改。** 包括新增、编辑、删除、导入、恢复，以及复制会推进计数器的 HOTP 验证码。暂停所有设备和标签页上的这些操作，并留意离线队列恢复联网后的提交。
+
+这是因为切换版本时会从 KV 接手数据，而 KV 刚写入的值可能需要约一分钟传播。切换期并发修改可能覆盖刚写入的数据。部署完成稍候，刷新确认列表后再继续使用。
+
+## 一键部署用户：Sync Upstream
+
+一键部署产生的是独立仓库，不是普通 Fork，使用 **Sync Upstream** 工作流原地更新。
+
+1. 打开自己的一键部署仓库。
+2. 进入 **Actions → Sync Upstream → Run workflow**。
+3. `upstream_ref` 使用默认 `main`；需要锁定发布版时，可填存在的标签，例如 `v1.11.0`。
+4. 等待工作流完成，查看运行摘要中的部署配置差异。
+5. 等待 Cloudflare 自动部署最新提交，再刷新应用核对版本与数据。
+
+如果 Cloudflare 没有触发自动部署，到对应 Worker 的部署页面检查 Git 连接和构建记录，并重新部署最新提交。GitHub Actions 成功只代表源码同步成功，不代表 Cloudflare 部署已经生效。
+
+### 第一次没有工作流入口
+
+Cloudflare 一键导入仓库时可能不会复制 `.github/workflows`。此时在自己的默认分支（通常为 `main`）创建 `.github/workflows/sync-upstream.yml`，内容如下：
+
+```yaml
+name: Sync Upstream
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: Upstream branch or tag to sync
+        required: false
+        default: main
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    uses: wuzf/2fa/.github/workflows/sync-upstream.yml@main
+    with:
+      upstream_ref: ${{ inputs.upstream_ref }}
+```
+
+提交后进入 Actions 手工运行。可直接对照[上游短入口](https://github.com/wuzf/2fa/blob/main/.github/sync-upstream-entry.yml)复制。这个入口调用上游维护的同步流程，后续流程修复会随之生效。
+
+仅提交入口也可能触发 Cloudflare 按原版本重新部署，这是正常行为。已经有可用的完整版入口无需立刻替换。
+
+### 同步会保留什么
+
+同步以目标上游源码为基础，合并已有 Worker 名称、KV ID、路由、Cron、相应变量，以及 Durable Object 迁移历史；仓库原有工作流文件会保留。Cloudflare 上现存的 Secrets 继续供同一个 Worker 使用。
+
+它不是保留任意本地源码修改的三方合并：自行修改的应用文件可能被上游覆盖。定制源码应先提交并备份，使用自己的分支合并流程。特殊部署项也应核对运行摘要，不能仅因工作流成功就认定所有定制项都保留。
+
+## 命令行升级
+
+在部署仓库中先保存自己的配置和源码改动，解决工作树中的未提交修改，再更新：
+
+```bash
+git pull origin main
+npm install
+git diff wrangler.toml
+npm run deploy
+```
+
+如果 `origin` 指向自己的独立部署仓库，该命令只更新自己的仓库；上游代码需先通过 Sync Upstream 或自己的合并流程同步。
+
+检查 `wrangler.toml` 时，需要同时保留本部署的 KV ID、Worker 名称和路由，以及上游新增的绑定和迁移。不要直接用旧配置覆盖新文件。迁移到 v1.11.0 的关键新增项是 `SECRETS_STORE` 和创建 `SecretsStore` 的 `v1` 迁移。
+
+命令行入口应继续使用 `npm run deploy`，让缓存版本更新和 KV 核对保持有效。
+
+## v1.11.0 的存储变化
+
+v1.11.0 加入 Durable Object `SecretsStore`，把账户读写及 HOTP 计数器操作交给单个协调对象执行，避免多个设备读到同一旧版本后覆盖彼此的修改。它保留最新值副本，每次写入仍同步到 `SECRETS_KV`。
+
+使用标准配置部署会自动创建 SQLite Durable Object，不需要手动搬迁 KV。升级时保持同一个账户库和原始加密密钥。只粘贴单文件且没有 DO 绑定的部署不会获得相同的跨实例保护，建议改用完整配置部署。
+
+## 从 v1.11.0 回滚到更旧版本
+
+Cloudflare 不允许 Dashboard 的常规回滚跨越 Durable Object 类变更，因此不能直接在 **Deployments** 中回到 v1.11.0 之前。需要通过命令行部署旧版，并显式记录类删除迁移。
+
+以下假设这是第一次回滚，目标是 `v1.10.0`；已存在其他迁移时必须保留完整历史。
+
+1. 先完成备份和暂停修改。保存当前本地配置，检出旧版本并安装对应依赖：
+
+   ```bash
+   git fetch --tags
+   git checkout v1.10.0
+   npm install
+   ```
+
+2. 让旧版本的 `wrangler.toml` 继续指向原 Worker 和 KV，保留路由及其他部署配置，但不能保留旧代码不导出的 `SECRETS_STORE` 绑定。在文件末尾保留/补齐创建记录，再追加删除记录：
+
+   ```toml
+   [[migrations]]
+   tag = "v1"
+   new_sqlite_classes = ["SecretsStore"]
+
+   [[migrations]]
+   tag = "rollback-1"
+   deleted_classes = ["SecretsStore"]
+   ```
+
+3. 确认正在部署原环境，再执行：
+
+   ```bash
+   npm run deploy
+   ```
+
+4. 部署生效后继续等待约一分钟，刷新检查账户、HOTP 计数器和备份，再恢复使用。
+
+删除该 DO 类会删除它保存的副本；标准流程中账户主数据和计数器仍保存在原 KV，旧版继续读取它们。不要同时删除 KV。回到 v1.8.0 之前时，还必须在部署旧版前完成下面的 HOTP 压实步骤。
+
+### 回滚后重新升级
+
+重新获取目标新版代码，恢复 `SECRETS_STORE` 绑定。新版配置已包含 `v1` 创建记录，继续保留已执行的删除迁移，再追加恢复迁移：
+
+```toml
+[[migrations]]
+tag = "rollback-1"
+deleted_classes = ["SecretsStore"]
+
+[[migrations]]
+tag = "restore-1"
+new_sqlite_classes = ["SecretsStore"]
+```
+
+保留原 KV 和密钥后重新部署，新对象会接手旧版运行期间写入的数据。仍需遵守切换前后暂停修改的要求。
+
+之后不要删掉 `rollback-1`、`restore-1`：它们是线上迁移历史的一部分。再次回滚/升级时追加 `rollback-2`、`restore-2`，不要复用标签，也不要使用可能与上游重名的 `v2`、`v3`。Sync Upstream 会保留本地迁移历史，再接入新的上游迁移；同名迁移内容冲突时会停止，需要手工核对合并。
+
+## 回滚到 v1.8.0 之前：先压实 HOTP 计数器
+
+v1.8.0 起 HOTP 递增值写入独立的 `hotp-counter:*` 键，当前纪元由 `hotp-counter-epoch` 记录。旧版只读 `secrets` 主文档，不认识这些记录。直接回滚可能使计数器退回升级时的值，产生已经使用过的验证码。
+
+**仅有 TOTP 的部署可跳过此步骤。** HOTP 用户必须在当前新版仍运行时，先把有效计数器写回主文档，并从压实开始暂停 HOTP 操作直到回滚完成。
+
+在已登录应用的同源页面打开开发者工具 Console，执行以下维护请求；它使用当前登录 Cookie：
+
+```javascript
+const response = await fetch("/api/secrets/counters/compact", {
+  method: "POST",
+  credentials: "same-origin",
+  headers: { "X-Confirm-Maintenance": "compact-hotp-counters" },
+});
+const result = await response.json();
+console.log(response.status, result);
+```
+
+应返回 HTTP 200、`success: true`，并在 `data` 中包含 `compactedCount`（HOTP 数量）和 `secretCount`（全部账户数）。没有成功响应就不要继续降级。
+
+若返回 401，先重新登录。若返回 500，保留当前版本，检查日志/存储和密钥问题后重试；压实的主文档写入与纪元轮换可重试，不能把出错响应当作成功。确认成功后等待 KV 传播，再按目标版本的回滚流程部署。
+
+从 v1.11.0 回到 v1.8.0 之前同时涉及两项变化：先压实 HOTP，再执行上节的 DO 删除迁移和命令行部署。接口细节见 [API 参考](API-Reference)。
+
+## 升级故障排查
+
+| 现象                                                    | 处理方式                                                                                            |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Actions 中没有 Sync Upstream                            | 将短入口提交到默认分支，并确认仓库允许 Actions                                                      |
+| package.json 已更新，页面或 `src/utils/version.js` 仍旧 | 核对代码内容和 Cloudflare 最新部署提交；旧同步可能按大小/时间漏掉文件，选择 `main` 发起一次新的运行 |
+| 提示 GitHub App 无 workflows 权限                       | 使用含修复的 `main` 发起新运行；当前流程保留已有工作流，通常无需 PAT。极老入口应换成短入口          |
+| 迁移合并失败或同名标签不同                              | 对照该 Worker 已执行的迁移历史手工合并，保留顺序和标签；不要删除迁移来绕过错误                      |
+| 回滚报 Durable Object 类变更限制                        | 采用本页 CLI 删除/恢复迁移流程                                                                      |
+| 升级后列表为空或又要求首次设置                          | 优先核对是否部署到了其他环境、换了 Worker 名或绑定了新 KV；不要直接重新导入掩盖绑定错误             |
+| 升级后无法解密                                          | 检查环境中是否保留原始 `ENCRYPTION_KEY`，不能用新的随机密钥替代                                     |
+| 保存报 503                                              | 先刷新核对是否已保存，再查看 DO/Worker 日志；不要循环重放修改或计数器请求                           |
+
+旧工作流使用 `rsync -a` 时可能漏掉大小和时间相同但内容不同的文件。当前流程使用 `--checksum`，且自动合并部署配置的旧入口可获得兼容修复。应同步完整代码并检查版本，不要只手工修改版本号。
+
+升级完成后应检查登录、账户数量、测试验证码、HOTP 计数器、备份列表和最新部署提交；备份恢复会覆盖当前数据，不应作为常规升级验证手段。浏览器缓存问题见 [PWA](PWA)，更多排错见[常见问题](FAQ)。
+
+依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。
