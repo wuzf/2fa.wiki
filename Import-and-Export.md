@@ -16,26 +16,28 @@
 
 以下范围依据当前解析器，文件必须具备对应的数据结构；仅修改后缀不能使任意文件兼容。
 
-| 来源/格式                           | 可导入内容                                                                | 限制                                                            |
-| ----------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 通用 OTPAuth TXT                    | 每行一个 `otpauth://totp/…` 或 `otpauth://hotp/…` URI                     | 必须包含有效密钥和服务名称                                      |
-| 本项目 JSON、CSV、HTML              | 本项目批量导出的文件                                                      | CSV/HTML 支持项目各语言的表头；不是任意网页或任意 CSV           |
-| Google Authenticator                | `otpauth-migration://` 迁移二维码                                         | 使用扫码/图片识别入口，见下节                                   |
-| Aegis                               | 明文 JSON，包含 `db.entries`                                              | 不支持其加密保险库的直接解密                                    |
-| 2FAS                                | 明文 `.2fas` / JSON，包含 `services`                                      | 不支持加密的 `.2fas` 直接解密                                   |
-| Bitwarden / Bitwarden Authenticator | 含 `items[].login.totp` 的明文 JSON，或 Authenticator 的 `login_totp` CSV | 仅迁移 OTP 项；没有 TOTP 字段的密码库条目会跳过；不导入登录密码 |
-| LastPass Authenticator              | 明文 JSON，包含 `accounts`                                                | 对应解析路径按 TOTP 导入                                        |
-| andOTP                              | 明文 JSON 数组或兼容的 `accounts` 包装                                    | 不支持其加密备份直接解密                                        |
-| FreeOTP+                            | 明文 JSON，包含 `tokens`                                                  | 与 FreeOTP 原版加密备份是不同格式                               |
-| FreeOTP 原版                        | 支持识别的 Java 序列化加密备份                                            | 需输入该备份的密码；识别与解密成功后才能导入                    |
-| TOTP Authenticator                  | 支持识别的 Base64 加密备份                                                | 需输入该备份的密码                                              |
-| Authenticator Pro                   | 明文 `.authpro` / JSON，包含 `Authenticators`                             | 不支持所有加密变体                                              |
-| Proton Authenticator                | 明文 JSON，包含 `entries[].content.uri`                                   | 对应条目必须提供 OTPAuth URI                                    |
-| Ente Auth                           | OTPAuth TXT、支持结构的 HTML / `.html.txt` 导出                           | 不支持任意加密格式；带 `trashed` 删除标记的条目会跳过           |
+| 来源/格式                           | 可导入内容                                                                | 限制                                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 通用 OTPAuth TXT                    | 每行一个 `otpauth://totp/…` 或 `otpauth://hotp/…` URI                     | 必须包含有效密钥和服务名称                                                                       |
+| 本项目 JSON、CSV、HTML              | 本项目批量导出的文件                                                      | CSV/HTML 支持项目各语言的表头；不是任意网页或任意 CSV                                            |
+| Google Authenticator                | `otpauth-migration://` 迁移二维码                                         | 使用扫码/图片识别入口，见下节                                                                    |
+| Aegis                               | 明文 JSON，包含 `db.entries`                                              | 不支持其加密保险库的直接解密                                                                     |
+| 2FAS                                | 明文 `.2fas` / JSON，包含 `services`                                      | 不支持加密的 `.2fas` 直接解密                                                                    |
+| Bitwarden / Bitwarden Authenticator | 含 `items[].login.totp` 的明文 JSON，或 Authenticator 的 `login_totp` CSV | 仅迁移 OTP 项；没有 TOTP 字段的密码库条目会跳过；不导入登录密码                                  |
+| LastPass Authenticator              | 明文 JSON，包含 `accounts`                                                | 对应解析路径按 TOTP 导入                                                                         |
+| andOTP                              | 明文 JSON 数组或兼容的 `accounts` 包装                                    | 不支持其加密备份直接解密                                                                         |
+| FreeOTP+                            | 明文 JSON，包含 `tokens`                                                  | 与 FreeOTP 原版加密备份是不同格式                                                                |
+| FreeOTP 原版                        | 支持识别的 Java 序列化加密备份                                            | 需输入该备份的密码；识别与解密成功后才能导入                                                     |
+| TOTP Authenticator                  | 支持识别的 Base64 加密备份                                                | 需输入该备份的密码                                                                               |
+| Authenticator Pro                   | 明文 `.authpro` / JSON，包含 `Authenticators`                             | 不支持所有加密变体                                                                               |
+| Proton Authenticator                | 明文 JSON，包含 `entries[].content.uri`                                   | 对应条目必须提供 OTPAuth URI                                                                     |
+| Ente Auth                           | OTPAuth TXT；HTML / `.html.txt` 仅建议用于 TOTP                           | HOTP 请用带 `counter` 的 TXT；TXT URI 中 `codeDisplay.trashed` 为真的条目会跳过，HTML 不作此过滤 |
 
 文件选择器允许 `.txt`、`.csv`、`.json`、`.html`、`.htm`、`.2fas`、`.xml`、`.authpro`、`.encrypt` 等后缀，实际支持由内容解析器决定。尤其不能把允许选择 `.xml` 理解成支持所有验证器的 XML 备份。
 
 当前提供密码解密界面的导入实现是 FreeOTP 原版和 TOTP Authenticator。其他来源若只有加密导出，应先在其原应用中导出受支持的明文格式，再导入本项目。备份密码、管理密码与服务器 `ENCRYPTION_KEY` 是不同用途的凭据。
+
+Ente HTML 解析路径目前不读取 HOTP 的 `counter`，即使源文件列出该值，也会在导入时回落到 0。HOTP 不要通过这一路径迁移，应使用明确包含原计数器的 OTPAuth TXT，并在导入后核对；HTML 来源中的已删除条目也需自行排除。
 
 项目支持 TOTP/HOTP、6/8 位、SHA1/SHA256/SHA512；新增 TOTP 支持 30/60/120 秒。来源格式里的其他参数不保证能保留或使用，特殊类型如 Steam Guard 不能按普通 TOTP 迁移。
 
@@ -45,7 +47,9 @@
 
 **从本项目导出：** 打开“批量导出” → Google Authenticator，勾选需要迁移的账户。当前每个二维码最多装入 10 个账户，超过时分多页；在目标验证器中按页面顺序完成全部扫描。
 
-Google 迁移协议没有自定义 TOTP 周期字段，不能用它完整保存 60/120 秒等非默认周期。需要完整保留这类参数时，优先使用本项目 JSON 或标准 OTPAuth URI。HOTP 迁移后还应核对计数器，不能同时继续在多个验证器中消耗同一账户。
+Google 迁移协议没有自定义 TOTP 周期字段，不能用它完整保存 60/120 秒等非默认周期。需要完整保留这类参数时，优先使用本项目 JSON 或标准 OTPAuth URI。
+
+当前 Google 迁移二维码的 HOTP 计数器编解码使用 32 位位运算，超过 `2147483647` 的值可能被截断或读为负数。这是本项目当前编解码实现的限制；这类账户应使用本项目 JSON 或标准 OTPAuth TXT 迁移，不能依赖 Google 迁移二维码保留计数器。所有 HOTP 迁移后都应核对计数值，不能同时继续在多个验证器中消耗同一账户。
 
 迁移二维码含有长期有效的种子，不能当作一次性验证码分享。不要上传到公共二维码识别网站。
 
@@ -81,6 +85,12 @@ Google 迁移协议没有自定义 TOTP 周期字段，不能用它完整保存 
 服务器自动备份和远程备份的加密规则另见[备份与还原](Backup-and-Restore)：配置 `ENCRYPTION_KEY` 后生成的加密备份需要保留同一个服务器密钥。此类文件应走还原入口，而不是期待普通导入框用管理密码解密。
 
 迁移完成前保留一份可用副本；临时下载到共享设备或普通同步目录中的明文文件，在验证迁移后及时妥善处理。不要把导出文件提交到 Git 仓库。
+
+## 离线批量导入的限制
+
+离线导入先按批次进入当前设备的队列。重新联网后，批量接口即使部分条目失败也可能返回 HTTP 200；当前 Service Worker 会将这样的整个批次从队列移除，没有把其中失败条目保留为可逐条处理的队列项。因此，“已同步”或队列清空不能证明所有账户都已导入。
+
+保留原始导入文件，联网后刷新并核对服务器列表、数量和各条目的 OTP 参数，再重新导入缺失项或手动修正。不要在核对前删除来源数据。“编辑后重试”针对单条新增或编辑失败，不适用于批量响应中的逐项失败。流程说明见[PWA 与离线使用](PWA)。
 
 ## 排查导入失败
 

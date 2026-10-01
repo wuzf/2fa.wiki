@@ -69,7 +69,7 @@ HTTP 和 HTTPS 目标验证页面均可显式授权，包括内网 HTTP 地址�
 
 上述模拟器交互使用的是 `1.1.2` 测试构建；最终 `1.2.0` 调整了英文弹窗排版并重新打包，未在模拟器重装复测。Firefox 的复制当时只确认成功提示，Edge 另验证了实际粘贴。该记录未覆盖真实手机、真正断网、软键盘、长期后台运行或商店签名安装/更新。不能把模拟器通过解释成所有 Android 环境或商店版本均已验证。
 
-仓库安装指南仍注明 Firefox Android 兼容的商店新版待发布。普通用户需要能在 Android 商店安装的兼容签名版本；发布状态应以商店页面为准，GitHub ZIP 构建成功并不等于已上架。完整证据见[Android 扩展验证记录](https://github.com/wuzf/2fa/blob/main/docs/ANDROID_EXTENSION_TEST.md)。
+截至 2026-10-01，Firefox 附加组件商店已公开发布 `1.2.0`，兼容信息同时列出桌面 Firefox 和 Android，最低版本均为 153。Firefox Android 用户可从[附加组件商店](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)安装兼容的签名版本。商店支持安装不代表真实手机交互已完成验证；测试范围仍以[Android 扩展验证记录](https://github.com/wuzf/2fa/blob/main/docs/ANDROID_EXTENSION_TEST.md)为准。
 
 ## 权限与数据流
 

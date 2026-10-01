@@ -93,10 +93,12 @@ Cloudflare 不允许 Dashboard 的常规回滚跨越 Durable Object 类变更，
 1. 先完成备份和暂停修改。保存当前本地配置，检出旧版本并安装对应依赖：
 
    ```bash
-   git fetch --tags
+   git fetch https://github.com/wuzf/2fa.git tag v1.10.0
    git checkout v1.10.0
    npm install
    ```
+
+   一键部署创建的独立仓库通常没有上游版本标签，仅从自己的 `origin` 获取标签并不足够；这里显式从上游获取目标标签。选择其他版本时，同时替换获取与检出命令中的标签。
 
 2. 让旧版本的 `wrangler.toml` 继续指向原 Worker 和 KV，保留路由及其他部署配置，但不能保留旧代码不导出的 `SECRETS_STORE` 绑定。在文件末尾保留/补齐创建记录，再追加删除记录：
 

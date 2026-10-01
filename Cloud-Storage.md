@@ -111,7 +111,7 @@ https://www.googleapis.com/auth/userinfo.profile
 ### OneDrive 初始化
 
 1. 打开 [Microsoft Entra 管理中心](https://entra.microsoft.com/)，进入 App registrations，新建应用。
-2. 根据账号场景选择受支持账号类型；若需要个人 Microsoft 账号，选择包含个人账号的选项。当前代码通过 Microsoft `common` 端点登录。
+2. 在“支持的帐户类型”中选择**支持多租户**的选项。需要个人 Microsoft 账号时，选择“任何组织目录中的帐户以及个人 Microsoft 帐户”；仅用于工作或学校账号时，可选择“任何组织目录中的帐户”。当前代码固定使用 Microsoft `common` 端点，不能选择默认的“仅此组织目录中的帐户”（单租户），否则授权可能报 `AADSTS50194`。
 3. 添加 **Web** 平台和 OneDrive 的完整回调地址。
 4. 添加 Microsoft Graph 委托权限，并根据租户政策完成管理员同意。当前代码请求：
 
