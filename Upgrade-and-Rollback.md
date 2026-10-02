@@ -12,7 +12,7 @@
 
 **从 v1.11.0 之前升级、回滚到 v1.11.0 之前，以及回滚后再次升级时，部署生效的前后各约一分钟内停止所有账户修改。** 包括新增、编辑、删除、导入、恢复，以及复制会推进计数器的 HOTP 验证码。暂停所有设备和标签页上的这些操作，并留意离线队列恢复联网后的提交。
 
-这是因为切换版本时会从 KV 接手数据，而 KV 刚写入的值可能需要约一分钟传播。切换期并发修改可能覆盖刚写入的数据。部署完成稍候，刷新确认列表后再继续使用。
+这是因为切换版本时会从 KV 接手数据，而 KV 刚写入的值可能需要约一分钟传播。切换期并发修改可能覆盖刚写入的数据。部署完成稍候，刷新确认列表后再继续使用。在 v1.11.0 及以后的版本之间升级或回滚（例如 v1.11.0 与 v1.12.0 之间）时，`SecretsStore` 继续使用原有数据，没有这一接手过程。
 
 ## 一键部署用户：Sync Upstream
 
@@ -20,7 +20,7 @@
 
 1. 打开自己的一键部署仓库。
 2. 进入 **Actions → Sync Upstream → Run workflow**。
-3. `upstream_ref` 使用默认 `main`；需要锁定发布版时，可填存在的标签，例如 `v1.11.0`。
+3. `upstream_ref` 使用默认 `main`；需要锁定发布版时，可填存在的标签，例如 `v1.12.0`。不要填 v1.11.0 之前的标签来回滚，见下文[回滚到 v1.11.0 之前的版本](#回滚到-v1110-之前的版本)。
 4. 等待工作流完成，查看运行摘要中的部署配置差异。
 5. 等待 Cloudflare 自动部署最新提交，再刷新应用核对版本与数据。
 
@@ -57,7 +57,7 @@ jobs:
 
 ### 同步会保留什么
 
-同步以目标上游源码为基础，保留顶层 Worker 名称、`SECRETS_KV` ID、路由、Cron 和变量，以及 `development` 环境的名称、`SECRETS_KV` ID、变量与单行 `routes` 配置（如 `routes = []`）；`SW_VERSION` 使用上游值，部署时重新注入。Durable Object 迁移历史单独合并，仓库原有工作流文件会保留。Cloudflare 上现存的 Secrets 继续供同一个 Worker 使用；只在 Dashboard 添加的文本变量会在部署时被移除，见[配置参考](Configuration#运行时-secrets-和变量)。
+同步以目标上游源码为基础，保留顶层 Worker 名称、`SECRETS_KV` ID、路由、Cron 和变量，以及 `development` 环境的名称、`SECRETS_KV` ID、变量与单行 `routes` 配置（如 `routes = []`）。顶层的 `name`、`workers_dev`、`preview_urls`、`route`、`routes` 只从第一个表头之前读取和写入，表头按 TOML 规则识别，不会把 `[env.development]` 中的同名设置当成顶层配置。v1.12.0 之前的同步在顶层没有 `routes` 时，会把开发环境的 `routes` 写到顶层，使测试域名绑定到正式 Worker；用过 Sync Upstream 且在开发环境写了 `routes` 的，请检查正式 Worker 的域名绑定。`SW_VERSION` 使用上游值，部署时重新注入。Durable Object 迁移历史单独合并，仓库原有工作流文件会保留。Cloudflare 上现存的 Secrets 继续供同一个 Worker 使用；只在 Dashboard 添加的文本变量会在部署时被移除，见[配置参考](Configuration#运行时-secrets-和变量)。
 
 它不是保留任意本地源码修改的三方合并：自行修改的应用文件会被上游版本覆盖，上游没有的自建文件也会被删除（`.github/workflows/` 除外）。定制源码应先提交并备份，使用自己的分支合并流程。自建环境（如 `staging`）的完整配置、额外绑定和 `development` 的多行路由不在上述常规保留范围内；使用这些定制项时应先备份并采用手工合并流程，不能仅因工作流成功就认定它们已保留。
 
@@ -84,23 +84,35 @@ v1.11.0 加入 Durable Object `SecretsStore`，把账户读写及 HOTP 计数器
 
 使用标准配置部署会自动创建 SQLite Durable Object，不需要手动搬迁 KV。升级时保持同一个账户库和原始加密密钥。只粘贴单文件且没有 DO 绑定的部署不会获得相同的跨实例保护，建议改用完整配置部署。
 
-## 从 v1.11.0 回滚到更旧版本
+## 回滚到 v1.11.0 之前的版本
+
+在 v1.11.0 及以后的版本之间回滚（例如从 v1.12.0 回到 v1.11.0）不涉及 Durable Object 类变更，可以直接在 Worker 的 **Deployments** 中回滚。
 
 Cloudflare 不允许 Dashboard 的常规回滚跨越 Durable Object 类变更，因此不能直接在 **Deployments** 中回到 v1.11.0 之前。需要通过命令行部署旧版，并显式记录类删除迁移。
 
+**一键部署（Git 自动构建）用户另需注意：**
+
+- 不要用 Sync Upstream 填写 v1.11.0 之前的标签来回滚。旧版本的合并脚本不处理迁移，旧版 `wrangler.toml` 也没有 `SECRETS_STORE` 和迁移，同步后的自动部署会失败：Worker 仍停在新版，仓库里却已经是旧代码。请克隆自己的仓库，按下面的步骤用命令行回滚。
+- 命令行回滚后，GitHub 仓库里仍是新版代码，迁移只有 `v1`。之后任何推送或 Sync Upstream 触发的自动构建都会按仓库内容重新部署，可能撤销回滚，也可能部署失败。回滚期间在 Worker 的 **Settings → Build** 中断开 Git 仓库连接，或者确保不推送、不运行 Sync Upstream。
+- 决定再升级时，先在仓库的 `wrangler.toml` 末尾追加下文「回滚后重新升级」的两段迁移并提交，再恢复连接或运行 Sync Upstream。
+
 以下假设这是第一次回滚，目标是 `v1.10.0`；已存在其他迁移时必须保留完整历史。
 
-1. 先完成备份和暂停修改。保存当前本地配置，检出旧版本并安装对应依赖：
+1. 先完成备份和暂停修改。保存当前本地配置，检出旧版本：
 
    ```bash
-   git fetch https://github.com/wuzf/2fa.git tag v1.10.0
+   git fetch https://github.com/wuzf/2fa.git tag v1.10.0 --no-tags
    git checkout v1.10.0
-   npm install
    ```
 
-   一键部署创建的独立仓库通常没有上游版本标签，仅从自己的 `origin` 获取标签并不足够；这里显式从上游获取目标标签。选择其他版本时，同时替换获取与检出命令中的标签。
+   一键部署创建的独立仓库没有上游版本标签，仅从自己的 `origin` 获取标签并不足够；这里显式从上游获取目标标签。命令行部署用户在自己的克隆中执行 `git fetch --tags` 和 `git checkout v1.10.0` 即可。选择其他版本时，同时替换获取与检出命令中的标签。
 
-2. 让旧版本的 `wrangler.toml` 继续指向原 Worker 和 KV，保留路由及其他部署配置，但不能保留旧代码不导出的 `SECRETS_STORE` 绑定。在文件末尾保留/补齐创建记录，再追加删除记录：
+2. 把旧版 `wrangler.toml` 指向正在运行的 Worker。旧版配置写的是 `name = "2fa"`，也没有 KV ID，原样部署会部署到名为 `2fa` 的 Worker，并绑定按这个名称找到或新建的 KV，而不是回滚当前实例。部署前按当前部署改好：
+   - `name`：Cloudflare **Workers & Pages** 列表中这个实例的 Worker 名称。
+   - `[[kv_namespaces]]`（`binding = "SECRETS_KV"`）下加上 `id`：在 Worker 的 **Settings → Bindings** 中查看 `SECRETS_KV` 绑定的命名空间，到 KV 页面复制它的 ID，也可以用 `npx wrangler kv namespace list` 查看。
+   - `routes`、`[triggers]` 和 `[vars]` 中自己加的变量：与当前部署保持一致。
+
+   确认文件中没有旧代码不导出的 `SECRETS_STORE` 绑定，然后在文件末尾保留/补齐创建记录，再追加删除记录：
 
    ```toml
    [[migrations]]
@@ -112,9 +124,10 @@ Cloudflare 不允许 Dashboard 的常规回滚跨越 Durable Object 类变更，
    deleted_classes = ["SecretsStore"]
    ```
 
-3. 确认正在部署原环境，再执行：
+3. 安装旧版依赖并部署（未登录 Cloudflare 时先执行 `npx wrangler login`），确认部署输出中的 Worker 名称与 Dashboard 中的实例一致：
 
    ```bash
+   npm ci
    npm run deploy
    ```
 
@@ -181,4 +194,4 @@ console.log(response.status, result);
 
 升级完成后应检查登录、账户数量、测试验证码、HOTP 计数器、备份列表和最新部署提交；备份恢复会覆盖当前数据，不应作为常规升级验证手段。浏览器缓存问题见 [PWA](PWA)，更多排错见[常见问题](FAQ)。
 
-依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [部署配置合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-wrangler-config.js) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。
+依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [v1.12.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.12.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [部署配置合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-wrangler-config.js) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。
