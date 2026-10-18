@@ -12,7 +12,9 @@
 
 **从 v1.11.0 之前升级、回滚到 v1.11.0 之前，以及回滚后再次升级时，部署生效的前后各约一分钟内停止所有账户修改。** 包括新增、编辑、删除、导入、恢复，以及复制会推进计数器的 HOTP 验证码。暂停所有设备和标签页上的这些操作，并留意离线队列恢复联网后的提交。
 
-这是因为切换版本时会从 KV 接手数据，而 KV 刚写入的值可能需要约一分钟传播。切换期并发修改可能覆盖刚写入的数据。部署完成稍候，刷新确认列表后再继续使用。在 v1.11.0 及以后的版本之间升级或回滚（例如 v1.11.0 与 v1.12.0 之间）时，`SecretsStore` 继续使用原有数据，没有这一接手过程。
+这是因为切换版本时会从 KV 接手数据，而 KV 刚写入的值可能需要约一分钟传播。切换期并发修改可能覆盖刚写入的数据。部署完成稍候，刷新确认列表后再继续使用。v1.11.0、v1.12.0、v1.13.0 使用相同的 `SecretsStore` 迁移，在这些版本之间切换时继续使用原有数据，没有这一接手过程。
+
+v1.13.0 没有新增 Durable Object 迁移，也未改变后端 API 或账户存储格式。从 v1.12.0 升级后，核对默认显示方式和导入数据；此前已被旧版 JSON 导入改写的名称、账户不会自动修正。随源码提供的扩展为 1.3.0，手动安装的扩展需单独更新文件并重新加载，商店安装按各商店实际发布进度更新。变更详见 [v1.13.0 发布说明](https://github.com/wuzf/2fa/blob/v1.13.0/docs/releases/v1.13.0.md)。
 
 ## 一键部署用户：Sync Upstream
 
@@ -20,7 +22,7 @@
 
 1. 打开自己的一键部署仓库。
 2. 进入 **Actions → Sync Upstream → Run workflow**。
-3. `upstream_ref` 使用默认 `main`；需要锁定发布版时，可填存在的标签，例如 `v1.12.0`。不要填 v1.11.0 之前的标签来回滚，见下文[回滚到 v1.11.0 之前的版本](#回滚到-v1110-之前的版本)。
+3. `upstream_ref` 使用默认 `main`；需要锁定发布版时，可填存在的标签，例如 `v1.13.0`。不要填 v1.11.0 之前的标签来回滚，见下文[回滚到 v1.11.0 之前的版本](#回滚到-v1110-之前的版本)。
 4. 等待工作流完成，查看运行摘要中的部署配置差异。
 5. 等待 Cloudflare 自动部署最新提交，再刷新应用核对版本与数据。
 
@@ -57,7 +59,11 @@ jobs:
 
 ### 同步会保留什么
 
-同步以目标上游源码为基础，保留顶层 Worker 名称、`SECRETS_KV` ID、路由、Cron 和变量，以及 `development` 环境的名称、`SECRETS_KV` ID、变量与单行 `routes` 配置（如 `routes = []`）。顶层的 `name`、`workers_dev`、`preview_urls`、`route`、`routes` 只从第一个表头之前读取和写入，表头按 TOML 规则识别，不会把 `[env.development]` 中的同名设置当成顶层配置。v1.12.0 之前的同步在顶层没有 `routes` 时，会把开发环境的 `routes` 写到顶层，使测试域名绑定到正式 Worker；用过 Sync Upstream 且在开发环境写了 `routes` 的，请检查正式 Worker 的域名绑定。`SW_VERSION` 使用上游值，部署时重新注入。Durable Object 迁移历史单独合并，仓库原有工作流文件会保留。Cloudflare 上现存的 Secrets 继续供同一个 Worker 使用；只在 Dashboard 添加的文本变量会在部署时被移除，见[配置参考](Configuration#运行时-secrets-和变量)。
+同步以目标上游源码为基础，保留顶层 Worker 名称、`SECRETS_KV` ID、路由、Cron 和变量，以及 `development` 环境的名称、`SECRETS_KV` ID、变量与单行 `routes` 配置（如 `routes = []`）。顶层的 `name`、`workers_dev`、`preview_urls`、`route`、`routes` 只从第一个表头之前读取和写入，不会把 `[env.development]` 中的同名设置当成顶层配置。`SW_VERSION` 使用上游值，部署时重新注入。Durable Object 迁移历史单独合并，仓库原有工作流文件会保留。
+
+v1.13.0 的合并支持带行尾注释、空白或引号的 TOML 表头，例如 `[[kv_namespaces]] # production`、`["vars"]`。受支持范围内的变量按完整赋值读取，保留多行字符串和数组，不会把值里的 `#`、`=` 或看似 `name = ...`、`routes = ...` 的文本当作配置；替换时定位实际赋值，多个 KV 表按真实的 `binding = "SECRETS_KV"` 识别。此修复不扩大下文的配置保留范围。
+
+使用过旧版同步时应检查实际配置：v1.13.0 之前可能因表头注释漏掉 KV ID、截断多行变量或误改字符串内的配置示例；v1.12.0 之前还可能把开发环境的 `routes` 写到顶层，使测试域名绑定到正式 Worker。已经丢失的配置不会因升级自动找回，需要对照原配置和 Cloudflare 当前绑定恢复。Cloudflare 上现存的 Secrets 继续供同一个 Worker 使用；只在 Dashboard 添加的文本变量会在部署时被移除，见[配置参考](Configuration#运行时-secrets-和变量)。
 
 它不是保留任意本地源码修改的三方合并：自行修改的应用文件会被上游版本覆盖，上游没有的自建文件也会被删除（`.github/workflows/` 除外）。定制源码应先提交并备份，使用自己的分支合并流程。自建环境（如 `staging`）的完整配置、额外绑定和 `development` 的多行路由不在上述常规保留范围内；使用这些定制项时应先备份并采用手工合并流程，不能仅因工作流成功就认定它们已保留。
 
@@ -86,7 +92,7 @@ v1.11.0 加入 Durable Object `SecretsStore`，把账户读写及 HOTP 计数器
 
 ## 回滚到 v1.11.0 之前的版本
 
-在 v1.11.0 及以后的版本之间回滚（例如从 v1.12.0 回到 v1.11.0）不涉及 Durable Object 类变更，可以直接在 Worker 的 **Deployments** 中回滚。
+v1.13.0 回到 v1.12.0 或 v1.11.0 不涉及 Durable Object 类变更，可以直接在 Worker 的 **Deployments** 中回滚。
 
 Cloudflare 不允许 Dashboard 的常规回滚跨越 Durable Object 类变更，因此不能直接在 **Deployments** 中回到 v1.11.0 之前。需要通过命令行部署旧版，并显式记录类删除迁移。
 
@@ -194,4 +200,4 @@ console.log(response.status, result);
 
 升级完成后应检查登录、账户数量、测试验证码、HOTP 计数器、备份列表和最新部署提交；备份恢复会覆盖当前数据，不应作为常规升级验证手段。浏览器缓存问题见 [PWA](PWA)，更多排错见[常见问题](FAQ)。
 
-依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [v1.12.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.12.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [部署配置合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-wrangler-config.js) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。
+依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [v1.12.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.12.0.md) · [v1.13.0 发布说明](https://github.com/wuzf/2fa/blob/v1.13.0/docs/releases/v1.13.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [部署配置合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-wrangler-config.js) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。

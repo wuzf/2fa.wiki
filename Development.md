@@ -63,6 +63,10 @@ npx vitest run tests/storage/secrets-store.test.js
 npx vitest run tests/storage/consistent-kv.test.js
 ```
 
+导入相关修改还应验证实际导出 → 页面预览 → 批量 API → 存储的往返，参见 `tests/ui/json-import-roundtrip.test.js`。本项目 JSON 的解析器直接返回独立字段，其他验证器格式和原生 OTPAuth 仍走 URI 解析；不要仅测试中间 URI 就认定空账户、含冒号的服务名和 HOTP 计数器得以保留。预览前被解析器跳过的条目也不能当作已出现在预览统计中。
+
+部署配置合并的回归测试位于 `tests/scripts/merge-wrangler-config.test.js` 和迁移相关测试中，覆盖带注释或引号的表头、多行变量、字符串中的伪配置文本，以及按实际 `binding` 识别 KV 表。`scripts/merge-migrations.js` 提供 TOML 表头和完整赋值定位，`merge-wrangler-config.js` 按位置替换受支持的配置；语法识别完善不意味着保留任意自定义环境、额外绑定或源码，保留范围见[升级与回滚](Upgrade-and-Rollback#同步会保留什么)。
+
 单元测试通过不能替代 Cloudflare 上的实际集成验证：尤其是 Durable Object 绑定、KV 最终一致性、OAuth 回调、Cron、浏览器 Cookie 和扩展权限。需要远程验证时，使用独立 Worker、KV 和测试账户；显式区分 development 与 production，不复用生产命名空间。测试页面、导出文件和截图只放虚构账户及测试密钥。
 
 ### 网页离线队列端到端测试
@@ -145,6 +149,7 @@ Android 开发调试使用电脑连接设备、Android Platform Tools、USB 调�
 | 账户写入 / HOTP | 串行存储、KV 旧值、sidecar 合并、409 / 503 处理、备份、离线重放和旧版回滚                  |
 | 导入导出 / 恢复 | TOTP / HOTP 参数不丢失、非标准旧数据、预览与错误提示、格式互转、全库覆盖提示               |
 | UI 文案 / 语言  | 各语言字典、独立页面、离线消息、API 诊断、备份文档和扩展                                |
+| 视图 / 校时     | 默认视图与临时切换、缓存首次显示前恢复排序、同语言不重绘、后台校时后更新验证码           |
 | 生成器 / 构建   | 普通及压缩构建、生成脚本中的变量依赖、按需模块缓存、Service Worker 更新                    |
 | 扩展            | 三个目标清单、权限、来源授权、脱机数据、浏览器测试和隐私说明                               |
 

@@ -88,7 +88,7 @@ API 没有统一的成功包装：列表可能是裸数组、设置是裸对象�
 | `defaultExportFormat` | `"json"` | `txt`、`json`、`csv`、`html`                                         |
 | `language`            | `"auto"` | `auto` 或项目支持的语言代码；未显式保存语言的 GET 响应可能省略此字段 |
 
-POST 设置只更新已知字段，未提供字段保持原值。具体偏好与影响见[配置说明](Configuration)。
+POST 设置只更新已知字段，未提供字段保持原值。网页的「默认显示方式」及视图、排序偏好仅保存在当前浏览器，不是此 API 的设置字段。具体偏好与影响见[配置说明](Configuration)。
 
 以下是同源页面或浏览器控制台的最小调用示例，不会把密码写入 URL：
 
@@ -177,6 +177,8 @@ if (!response.ok) throw new Error(`压实未成功：${response.status}`);
 
 `POST /api/backup` 无需业务请求体，为当前完整账户库创建备份，格式采用系统默认导出格式，并向启用的远程目标推送。响应包含 `backupKey`、`count`、`timestamp`、`encrypted`、`format` 等本地备份信息；远程同步结果需另查目标状态和日志，不能仅凭备份接口成功判断所有远程目标均已收到文件。
 
+手动备份在协调层的操作名为 `backup.create`，按“不修改账户文档”的读取操作处理。已绑定 `SECRETS_STORE` 但与它通信失败时，此接口可以直接读取 KV 再创建备份；KV 可能仍是较旧视图，因此备份成功不保证已包含刚完成的账户修改或最新 HOTP 计数器。迁移或回滚前应确认协调服务正常，并核对备份内容。
+
 `GET /api/backup?limit=50&details=true` 返回 `backups`、`count`、`pagination`。`pagination.cursor` 是不透明游标，后续请求直接传回 `cursor`。`limit=all` 或 `limit=0` 读取全部；数值分页最多 1000 条；`details=false` 减少详情读取。
 
 `GET /api/backup/export/{backupKey}?format=json` 下载备份，`backupKey` 应使用列表返回的键；可选 `format=txt|json|csv|html`，默认 `txt`。不是直接返回 KV 中保存的加密字节。
@@ -252,7 +254,7 @@ OTP 查询参数支持 `type=TOTP|HOTP`、`digits=6|8`、`period=30|60|120`、`a
 
 限流响应包含 `Retry-After`、`X-RateLimit-Limit`、`X-RateLimit-Remaining`、`X-RateLimit-Reset`（Unix 毫秒）等。
 
-已绑定 `SECRETS_STORE` 但调用发生通信异常时，写请求返回 503「无法确认本次修改是否已保存」，不会直接改走 KV 重试写入；应先刷新确认。读请求可以回退 KV，但可能读到较旧数据。离线 202 和部分离线 503 来自浏览器 Service Worker，直接调用服务器时不会出现同样的本地队列行为。
+已绑定 `SECRETS_STORE` 但调用发生通信异常时，修改账户文档或 HOTP 状态的操作返回 503「无法确认本次修改是否已保存」，不会直接改走 KV 重试写入；应先刷新确认。账户读取可以回退 KV，但可能读到较旧数据。不能仅按 HTTP 方法判断：`POST /api/backup` 的 `backup.create` 也允许回退 KV 并创建可能较旧的备份，如上文所述。离线 202 和部分离线 503 来自浏览器 Service Worker，直接调用服务器时不会出现同样的本地队列行为。
 
 ## 源码依据
 
