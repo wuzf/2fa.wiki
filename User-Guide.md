@@ -87,6 +87,17 @@ HOTP 的剪贴板写入与服务器计数器更新是两项操作。如果提示
 
 退出登录会立即清空当前页面的账户和本地账户列表缓存，并尝试注销服务器会话。断网时仍能清除本地显示，但服务器注销是否成功应以提示为准。未同步的操作和扩展独立缓存有各自的生命周期，详见[PWA](PWA)和[浏览器扩展](Browser-Extension)。
 
+## 关闭弹窗与未保存内容
+
+从 **v1.13.1** 起，主页面的功能弹窗统一支持点击弹窗外部空白处、按 `Esc`、点击 `×` 或取消退出；点击弹窗内部不会关闭。从弹窗内部拖到外部松手也不会误触关闭。
+
+- **没有未保存内容：** 直接关闭，包括尚未填写的表单和纯展示弹窗。
+- **有未保存内容：** 手动添加、编辑账户、批量导入、云存储配置等表单先询问是否放弃；选择“继续编辑”会保留输入、文件或待导入内容。确认放弃后才关闭。
+- **多层弹窗：** 每次只处理最上层。在“放弃未保存的内容？”确认框中按 `Esc` 或点击外部，等同于“继续编辑”，不会连带关闭底层表单。
+- **系统设置：** 关闭前先等待最新的自动保存完成；保存成功且无其他未提交内容时直接关闭。保存失败或密码表单尚未提交时，先确认是否放弃；等待超过 5 秒仍无法确认保存结果时，可选择关闭或继续编辑，详见[保存结果尚未确认](FAQ#关闭系统设置时提示保存结果尚未确认)。
+
+右下角“+”菜单本身仍可通过点击外部或 `Esc` 收起。关闭弹窗与收起菜单是两种不同操作。
+
 ## 常见使用问题
 
 | 现象                     | 先检查什么                                                     |
@@ -106,6 +117,8 @@ HOTP 的剪贴板写入与服务器计数器更新是两项操作。如果提示
 - [账户管理与 HOTP 复制流程](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/core.js)
 - [搜索、视图与排序](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/search.js)
 - [二维码扫描](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/qrcode.js)
+- [统一弹窗关闭与未保存保护](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/modalDismissal.js)
+- [设置自动保存](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/settings.js)
 - [参数校验](https://github.com/wuzf/2fa/blob/main/src/utils/validation.js)
 
 [返回首页](Home) · [导入与导出](Import-and-Export) · [PWA 与离线使用](PWA)
