@@ -12,7 +12,7 @@
 
 **从 v1.11.0 之前升级、回滚到 v1.11.0 之前，以及回滚后再次升级时，部署生效的前后各约一分钟内停止所有账户修改。** 包括新增、编辑、删除、导入、恢复，以及复制会推进计数器的 HOTP 验证码。暂停所有设备和标签页上的这些操作，并留意离线队列恢复联网后的提交。
 
-这是因为切换版本时会从 KV 接手数据，而 KV 刚写入的值可能需要约一分钟传播。切换期并发修改可能覆盖刚写入的数据。部署完成稍候，刷新确认列表后再继续使用。v1.11.0、v1.12.0、v1.13.0 使用相同的 `SecretsStore` 迁移，在这些版本之间切换时继续使用原有数据，没有这一接手过程。
+这是因为切换版本时会从 KV 接手数据，而 KV 刚写入的值可能需要约一分钟传播。切换期并发修改可能覆盖刚写入的数据。部署完成稍候，刷新确认列表后再继续使用。v1.11.0 到 v2.0.0 使用相同的 `SecretsStore` 迁移，在这些版本之间切换时继续使用原有数据，没有这一接手过程。
 
 v1.13.0 没有新增 Durable Object 迁移，也未改变后端 API 或账户存储格式。从 v1.12.0 升级后，核对默认显示方式和导入数据；此前已被旧版 JSON 导入改写的名称、账户不会自动修正。随源码提供的扩展为 1.3.0，手动安装的扩展需单独更新文件并重新加载，商店安装按各商店实际发布进度更新。变更详见 [v1.13.0 发布说明](https://github.com/wuzf/2fa/blob/v1.13.0/docs/releases/v1.13.0.md)。
 
@@ -22,7 +22,7 @@ v1.13.0 没有新增 Durable Object 迁移，也未改变后端 API 或账户存
 
 1. 打开自己的一键部署仓库。
 2. 进入 **Actions → Sync Upstream → Run workflow**。
-3. `upstream_ref` 使用默认 `main`；需要锁定发布版时，可填存在的标签，例如 `v1.13.0`。不要填 v1.11.0 之前的标签来回滚，见下文[回滚到 v1.11.0 之前的版本](#回滚到-v1110-之前的版本)。
+3. `upstream_ref` 使用默认 `main`；需要锁定发布版时，可填存在的标签，例如 `v2.0.0`。不要填 v1.11.0 之前的标签来回滚，见下文[回滚到 v1.11.0 之前的版本](#回滚到-v1110-之前的版本)。
 4. 等待工作流完成，查看运行摘要中的部署配置差异。
 5. 等待 Cloudflare 自动部署最新提交，再刷新应用核对版本与数据。
 
@@ -84,6 +84,20 @@ npm run deploy
 
 命令行入口应继续使用 `npm run deploy`，让缓存版本更新和 KV 核对保持有效。
 
+## 升级到 v2.0.0
+
+v2.0.0 加入主题和自定义代码。账户存储格式和账户相关 API 没有变化，不需要迁移数据；也没有新增 Durable Object 类或迁移，不需要 R2 或其他绑定。
+
+- 部署命令必须是 `npm run deploy`。在 Cloudflare Dashboard 中手动配置 Git 构建命令的，也不要直接写 `npx wrangler deploy`：项目构建器会为页面、主题离线快照和功能模块生成一致的构建身份。
+- 安装和应用主题需要 `SECRETS_STORE` 绑定，v1.11.0 起的标准配置已包含。没有这个绑定时账户功能照常可用，但只能预览内置主题。
+- 升级后确认版本为 `2.0.0`：官方界面看页脚，使用主题时看 **设置 → 关于**。
+
+从 v1.13.1 或更早的版本升级后，浏览器里仍是旧版 Service Worker，它不能运行完整（v2）主题。只开着一个 2FA 页面时，应用或打开 v2 主题会先下载主题，再换成新版 Service Worker 并自动刷新一次；同时开着其他 2FA 页面（包括已安装的应用）时，页面提示先关闭它们，关闭后点 **重试** 即可。官方界面、v1 主题和自定义代码不受影响，详见[主题与自定义代码](Themes#从-1131-或更早的版本升级后)。
+
+由于没有新的迁移，可以在 Dashboard 的 **Deployments** 中直接回滚到 v1.13.1。旧版本没有主题和自定义代码功能，回滚后显示官方界面；已安装的主题、外观设置和自定义代码仍保存在原处，旧版本不会删除它们，再次升级后继续使用。
+
+> ⚠️ 已使用主题时，迁移到新的 Worker、删除 Durable Object 类，或回滚到 v1.11.0 之前（需要删除这个类）都会清空主题库和主题设置，之后需要重新安装主题；保留 KV 也无法恢复它们。账户备份不包含主题。
+
 ## v1.11.0 的存储变化
 
 v1.11.0 加入 Durable Object `SecretsStore`，把账户读写及 HOTP 计数器操作交给单个协调对象执行，避免多个设备读到同一旧版本后覆盖彼此的修改。它保留最新值副本，每次写入仍同步到 `SECRETS_KV`。
@@ -92,7 +106,9 @@ v1.11.0 加入 Durable Object `SecretsStore`，把账户读写及 HOTP 计数器
 
 ## 回滚到 v1.11.0 之前的版本
 
-v1.13.0 回到 v1.12.0 或 v1.11.0 不涉及 Durable Object 类变更，可以直接在 Worker 的 **Deployments** 中回滚。
+v1.11.0 起的版本之间互相回滚（例如 v2.0.0 回到 v1.13.1，或 v1.13.0 回到 v1.12.0）不涉及 Durable Object 类变更，可以直接在 Worker 的 **Deployments** 中回滚。
+
+**已使用主题时注意：** 下面的流程会删除 `SecretsStore` 类，主题库、主题设置和素材随之永久删除，再次升级后需要从社区目录或主题 ZIP 重新安装主题。
 
 Cloudflare 不允许 Dashboard 的常规回滚跨越 Durable Object 类变更，因此不能直接在 **Deployments** 中回到 v1.11.0 之前。需要通过命令行部署旧版，并显式记录类删除迁移。
 
@@ -195,9 +211,11 @@ console.log(response.status, result);
 | 升级后列表为空或又要求首次设置                          | 优先核对是否部署到了其他环境、换了 Worker 名或绑定了新 KV；不要直接重新导入掩盖绑定错误             |
 | 升级后无法解密                                          | 检查环境中是否保留原始 `ENCRYPTION_KEY`，不能用新的随机密钥替代                                     |
 | 保存报 503                                              | 先刷新核对是否已保存，再查看 DO/Worker 日志；不要循环重放修改或计数器请求                           |
+| 升级到 v2.0.0 后 v2 主题提示无法启动或要求关闭其他页面  | 关闭其他 2FA 页面和已安装的应用后点 **重试**，见[主题与自定义代码](Themes#常见问题)                 |
+| 升级后已安装的主题不见了                                | 核对是否换了 Worker、删除过 Durable Object 类或回滚到过 v1.11.0 之前；这些操作会清空主题库          |
 
 旧工作流使用 `rsync -a` 时可能漏掉大小和时间相同但内容不同的文件。当前流程使用 `--checksum`，且自动合并部署配置的旧入口可获得兼容修复。应同步完整代码并检查版本，不要只手工修改版本号。
 
 升级完成后应检查登录、账户数量、测试验证码、HOTP 计数器、备份列表和最新部署提交；备份恢复会覆盖当前数据，不应作为常规升级验证手段。浏览器缓存问题见 [PWA](PWA)，更多排错见[常见问题](FAQ)。
 
-依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [v1.12.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.12.0.md) · [v1.13.0 发布说明](https://github.com/wuzf/2fa/blob/v1.13.0/docs/releases/v1.13.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [部署配置合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-wrangler-config.js) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。
+依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [v1.12.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.12.0.md) · [v1.13.0 发布说明](https://github.com/wuzf/2fa/blob/v1.13.0/docs/releases/v1.13.0.md) · [v2.0.0 发布说明](https://github.com/wuzf/2fa/blob/v2.0.0/docs/releases/v2.0.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [部署配置合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-wrangler-config.js) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。

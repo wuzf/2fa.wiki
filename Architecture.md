@@ -1,6 +1,6 @@
 # 系统架构
 
-2FA 是运行于 Cloudflare Workers 的个人验证码管理器。一个 Worker 提供页面、API、PWA 资源和定时备份入口；账户数据持久化到 Workers KV，`SECRETS_STORE` Durable Object 协调账户读写。浏览器获取账户后在本地计算验证码，公开 `/otp/{secret}` 则可由服务端直接计算。
+2FA 是运行于 Cloudflare Workers 的个人验证码管理器。一个 Worker 提供页面、API、PWA 资源和定时备份入口；账户数据持久化到 Workers KV，`SECRETS_STORE` Durable Object 协调账户读写；同一命名空间中的独立对象 `appearance:v1` 保存主题与外观。浏览器获取账户后在本地计算验证码，公开 `/otp/{secret}` 则可由服务端直接计算。
 
 ## 请求与数据流
 
@@ -24,6 +24,10 @@ flowchart TD
   Local -. 用户主动恢复已有网页缓存 .-> ExtensionCache
   Web --> SW[Service Worker]
   SW --> Queue[IndexedDB 离线变更队列]
+  SW --> Snapshot[按构建身份保存的离线快照]
+  Router --> Themes[主题与外观 API]
+  Themes --> ThemeDO[appearance:v1 主题对象]
+  ThemeDO -.-> KV
 ```
 
 扩展后台通过 `extension/src/bridge/api.js` 中的请求逻辑，直接向已授权实例的 `/api/secrets` 和 `/api/time` 发起带 `credentials: include` 的请求，复用该浏览器的登录 Cookie；正常在线取码不要求 2FA 网页一直打开。开启离线使用后可读取扩展自己的本地副本；用户主动从已有网页缓存恢复时，才需要读取符合来源检查的标签页本地缓存。来源授权与模式说明见[浏览器扩展](Browser-Extension)。图中的存储协调针对账户文档和 HOTP 状态，不是对所有 KV 键建立全局事务。
@@ -37,6 +41,9 @@ flowchart TD
 | `src/api/secrets/`                                  | 账户 CRUD、批量新增、HOTP 计数、导出、备份与恢复                                  |
 | `src/storage/secrets-store.js`                      | 将账户操作转发到固定 Durable Object，排队执行，定义故障回退                       |
 | `src/storage/consistent-kv.js`                      | KV 与 Durable Object 持久副本协调，修订号比较，兼容旧版本写入                     |
+| `src/storage/theme-store.js`                        | 主题库、外观、主题目录与自动更新的权威存储（`appearance:v1` 对象）                |
+| `src/themes/`                                       | 主题包格式、校验与导入，内置主题，目录读取，素材规范化                            |
+| `src/ui/runtime/`                                   | 完整（v2）主题运行时：与 Service Worker 的通信、账户状态、SDK                     |
 | `src/otp/generator.js`                              | Base32、HMAC、TOTP 与 HOTP 计算                                                   |
 | `src/utils/auth.js`、`security.js`、`encryption.js` | 密码与 JWT、CORS / CSP、加密                                                      |
 | `src/utils/backup*.js`、`data-hash.js`              | 备份格式、索引、事件触发和内容变化检测                                            |
@@ -47,7 +54,9 @@ flowchart TD
 | `extension/`                                        | Chrome、Edge、Firefox 扩展源文件、清单和资源                                      |
 | `scripts/`、`tests/`                                | 构建、部署、发布与测试                                                            |
 
-前端主体是由 JavaScript 模块生成的 HTML / CSS / 脚本，不是单独部署的 React / Vue 服务。导入、导出、备份、二维码、工具和 Google 迁移模块在 `/modules/` 按需加载。修改生成器时应同时检查生成结果，而不只检查源模板的语法。
+前端主体是由 JavaScript 模块生成的 HTML / CSS / 脚本，不是单独部署的 React / Vue 服务。导入、导出、备份、二维码、工具、Google 迁移和外观编辑器模块在 `/modules/` 按需加载，请求带构建身份，服务器只提供当前构建的模块。修改生成器时应同时检查生成结果，而不只检查源模板的语法。
+
+主题分两层：v1 主题只提供声明式布局、CSS 和静态素材，由主程序渲染，不接收原始密钥；v2 主题是在页面中运行的 ESM，通过 SDK API 1 使用账户与主机功能，和页面同源、不是沙箱。外观编辑器的预览在不带同源权限的 sandbox iframe 中运行，只使用示例数据。外观的修改先核对 `operationId` 回执，再核对 `expectedRevision`，跨设备冲突返回 409。详见[主题与自定义代码](Themes)。
 
 ## 为什么需要 Durable Object
 
@@ -81,7 +90,7 @@ HOTP 每次使用都要推进计数器。为避免每次只增一个数字也重
 
 「默认显示方式」保存在 localStorage 的 `2fa-default-view-mode`：可记住上次选择，或固定为智能聚合、全部平铺。它与视图、排序偏好都只作用于当前浏览器，不属于服务端设置 API。页面在首次显示缓存账户前恢复这些偏好；固定默认方式时，菜单切换只改变当前视图，刷新后仍使用固定值。登录后若服务端语言与当前语言相同，不再为语言同步重建账户列表。
 
-Service Worker 管理页面及资源缓存，并将网络传输失败的新增、批量新增、更新和删除账户请求记录到 IndexedDB。接受排队时返回本地 202 与 `queued: true`。收到正常 HTTP 错误不等于断网，也不会简单地把所有失败写请求自动排队。
+Service Worker 管理页面及资源缓存，并将网络传输失败的新增、批量新增、更新和删除账户请求记录到 IndexedDB。接受排队时返回本地 202 与 `queued: true`。收到正常 HTTP 错误不等于断网，也不会简单地把所有失败写请求自动排队。新版 Service Worker 不调用 `skipWaiting` / `clients.claim`，第一次打开或强制刷新的页面要到下次加载才受它控制，在此之前的离线修改不会排队，页面会如实提示。
 
 后台同步和页面交互会尝试重放待处理队列，按结果处理需登录、可重试、永久失败和冲突；界面提供待同步变更的检查与处理。登录、修改密码、恢复备份、云盘配置、HOTP 递增等不属于可离线排队操作。浏览器对 Background Sync 的支持不同，不能把关闭页面后的自动同步视为保证。
 
@@ -103,13 +112,14 @@ KV 备份与 WebDAV、S3、OneDrive、Google Drive 目标的远程副本分开�
 
 语言注册表 `src/shared/languages.js` 是网页、API、导出、扩展的共享来源，界面偏好支持 `auto`。具体语言代码见[配置参考](Configuration#支持的语言)。网页字典位于 `src/ui/locales/`，扩展有对应 locales，服务器诊断由 `src/utils/i18n.js` / `server-messages.js` 处理；这些位置只放简体中文、繁体中文和英文源文案，其余 12 种语言的译文以英文原文为键，集中在 `src/shared/locales/*.json`，由三者共用。用户账户名称和密钥是数据，不属于翻译对象。新增语言或文案需检查主页面、设置、独立 OTP、离线、导入导出、备份文档、API 错误和扩展等实际入口。
 
-Worker 应用版本来自根目录 `package.json`，发布脚本同步到页面版本及 README。Service Worker 缓存版本是另一层，用于使部署后的浏览器更新缓存；构建会写入发布版本与构建时间组成的回退值，部署脚本也支持注入版本。浏览器扩展版本独立定义于 `extension/manifest.base.json`，不随 Worker 版本自动递增。详见[开发指南](Development)。
+Worker 应用版本来自根目录 `package.json`，发布脚本同步到页面版本及 README。构建身份（`buildId`）是另一层：开发、部署和单文件发布共用 `scripts/build-runtime.js`，对实际 Worker 产物计算 SHA-256 后内嵌，页面、Service Worker 缓存、离线快照和功能模块都以它区分版本，与展示版本和 `SW_VERSION` 分离。代码改变时即使应用版本未变，构建身份也会改变。浏览器扩展版本独立定义于 `extension/manifest.base.json`，不随 Worker 版本自动递增。详见[开发指南](Development)。
 
 ## 源码依据
 
 - [Worker 入口](https://github.com/wuzf/2fa/blob/main/src/worker.js)、[路由](https://github.com/wuzf/2fa/blob/main/src/router/handler.js)
 - [串行存储](https://github.com/wuzf/2fa/blob/main/src/storage/secrets-store.js)、[KV 一致读取](https://github.com/wuzf/2fa/blob/main/src/storage/consistent-kv.js)、[HOTP sidecar](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter-state.js)
 - [账户存储与备份触发](https://github.com/wuzf/2fa/blob/main/src/api/secrets/shared.js)、[Service Worker](https://github.com/wuzf/2fa/blob/main/src/ui/serviceworker.js)、[本地账户缓存](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/core.js)
+- [主题存储](https://github.com/wuzf/2fa/blob/main/src/storage/theme-store.js)、[主题格式与导入](https://github.com/wuzf/2fa/tree/main/src/themes)、[主题运行时](https://github.com/wuzf/2fa/tree/main/src/ui/runtime)、[构建器](https://github.com/wuzf/2fa/blob/main/scripts/build-runtime.js)
 - [语言注册表](https://github.com/wuzf/2fa/blob/main/src/shared/languages.js)、[扩展 API 请求](https://github.com/wuzf/2fa/blob/main/extension/src/bridge/api.js)、[扩展来源选择](https://github.com/wuzf/2fa/blob/main/extension/src/background/source-service.js)、[网页缓存恢复](https://github.com/wuzf/2fa/blob/main/extension/src/background/offline-management.js)
 
 返回[首页](Home) · [API 参考](API-Reference) · [开发指南](Development)

@@ -24,7 +24,7 @@ npm run dev
 | 命令                                      | 用途                                                              |
 | ----------------------------------------- | ----------------------------------------------------------------- |
 | `npm ci`                                  | 严格按锁文件安装依赖，并运行包括 Husky prepare 在内的正常安装脚本 |
-| `npm run dev` / `npm start`               | Wrangler development 本地开发                                     |
+| `npm run dev` / `npm start`               | 用项目构建器监听源码并启动 Wrangler 本地开发（development 环境）  |
 | `npm test -- --run`                       | 执行一次完整 Vitest 测试                                          |
 | `npm test` / `npm run test:watch`         | Vitest 默认交互 / 监听开发流程                                    |
 | `npm run test:ui`                         | Vitest UI                                                         |
@@ -80,6 +80,8 @@ npx playwright test --config tests/e2e/offline-queue.config.js
 
 测试自动启动本地 HTTP 测试服务，使用项目实际页面脚本、Service Worker 和浏览器 IndexedDB，后端以虚构账户模拟登录失效、网络与写入错误等场景，不需要连接生产 Worker。启动时优先使用已发现的本机 Chrome，否则使用 Playwright Chromium；结果保存到 `test-results/web-offline/`。这是网页测试，与下面的扩展测试分别执行。
 
+GitHub Actions 的 **Web checks** 工作流在推送到 `main`、Pull Request 和手动触发时运行这项测试。发布工作流不包含它，发版前仍应在本地执行一次。
+
 ### 扩展端到端测试
 
 首次运行需安装 Playwright Chromium：
@@ -117,11 +119,13 @@ Android 开发调试使用电脑连接设备、Android Platform Tools、USB 调�
 
 `npm run build` 用 esbuild 将 `src/worker.js` 打包为 ES Module，目标 `es2022`，生成：
 
-- `dist/worker.js`：单文件 Worker，保留 Durable Object 导出。
-- `dist/worker.metadata.json`：版本、构建时间、大小等元数据。
+- `dist/worker.js`：单文件 Worker，保留 Durable Object 导出；开头的注释写有 `@version`，发布工作流会核对它与 tag 一致。
+- `dist/worker.metadata.json`：版本、构建身份 `buildId`、构建时间、大小等元数据。
 - `dist/DEPLOY.md`：本次构建的部署说明。
 
-构建还嵌入 Service Worker 版本回退值，以便 Dashboard 单文件部署也能更新 PWA 缓存。只复制 JS 文件不会自动创建 KV、Durable Object 或迁移配置，实际部署仍须检查绑定。
+开发、部署和单文件发布共用 `scripts/build-runtime.js`：esbuild 在内存中生成带固定占位符的完整 Worker，计算 SHA-256 后作为构建身份 `buildId` 内嵌。同一产物得到同一身份；代码改变时即使应用版本未变，构建身份也会改变。页面、Service Worker 缓存、离线快照和 `/modules/*.js?build=` 都按它匹配。只复制 JS 文件不会自动创建 KV、Durable Object 或迁移配置，实际部署仍须检查绑定。
+
+`npm run dev` 监听源码变更，更新 `.wrangler/runtime-dev-<进程号>/worker.js`，并使用每个进程独立的临时配置 `wrangler.dev.<进程号>.tmp.toml`，原 `wrangler.toml` 保持不变；指定端口用 `npm run dev -- --port 8787`。不要用直接 `wrangler dev` 的未打包源码模式验证主题发布或新版离线功能：缺少构建身份时只提供内置界面。
 
 `npm run build:extension` 生成 `dist/extension/chrome/` 和 `dist/extension/edge/`。`npm run package:extension` 另外构建 Firefox，输出 `dist/2fa-extension-{browser}-{version}.zip`；清单位于 ZIP 根目录。Chrome / Edge 构建会清理扩展输出目录，因此不要在那里手工保存需要保留的文件。
 
@@ -143,15 +147,16 @@ Android 开发调试使用电脑连接设备、Android Platform Tools、USB 调�
 
 ## 修改功能时的核对点
 
-| 改动类型        | 需要连带核查                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------ |
-| API / 认证      | 真实路由、参数 schema、HTTP 状态、Cookie / Bearer、语言头、CORS、[API 参考](API-Reference) |
-| 账户写入 / HOTP | 串行存储、KV 旧值、sidecar 合并、409 / 503 处理、备份、离线重放和旧版回滚                  |
-| 导入导出 / 恢复 | TOTP / HOTP 参数不丢失、非标准旧数据、预览与错误提示、格式互转、全库覆盖提示               |
-| UI 文案 / 语言  | 各语言字典、独立页面、离线消息、API 诊断、备份文档和扩展                                |
-| 视图 / 校时     | 默认视图与临时切换、缓存首次显示前恢复排序、同语言不重绘、后台校时后更新验证码           |
-| 生成器 / 构建   | 普通及压缩构建、生成脚本中的变量依赖、按需模块缓存、Service Worker 更新                    |
-| 扩展            | 三个目标清单、权限、来源授权、脱机数据、浏览器测试和隐私说明                               |
+| 改动类型        | 需要连带核查                                                                                                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API / 认证      | 真实路由、参数 schema、HTTP 状态、Cookie / Bearer、语言头、CORS、[API 参考](API-Reference)                                                                                              |
+| 账户写入 / HOTP | 串行存储、KV 旧值、sidecar 合并、409 / 503 处理、备份、离线重放和旧版回滚                                                                                                               |
+| 导入导出 / 恢复 | TOTP / HOTP 参数不丢失、非标准旧数据、预览与错误提示、格式互转、全库覆盖提示                                                                                                            |
+| UI 文案 / 语言  | 各语言字典、独立页面、离线消息、API 诊断、备份文档和扩展                                                                                                                                |
+| 视图 / 校时     | 默认视图与临时切换、缓存首次显示前恢复排序、同语言不重绘、后台校时后更新验证码                                                                                                          |
+| 生成器 / 构建   | 普通及压缩构建、生成脚本中的变量依赖、按需模块缓存、Service Worker 更新                                                                                                                 |
+| 主题 / 外观     | 主题包校验、预览隔离、`operationId` 与 `expectedRevision`、构建身份与离线快照、安全模式；外观不进入密钥离线队列，详见 [THEMES.md](https://github.com/wuzf/2fa/blob/main/docs/THEMES.md) |
+| 扩展            | 三个目标清单、权限、来源授权、脱机数据、浏览器测试和隐私说明                                                                                                                            |
 
 不要因为一个主流程测试通过就删掉失败场景或兼容场景。测试应验证行为，例如并发修改不丢失、过期会话不暴露缓存、HOTP 冲突不重复推进，而不是简单复制实现。
 
@@ -167,7 +172,7 @@ Android 开发调试使用电脑连接设备、Android Platform Tools、USB 调�
 ## 源码依据
 
 - [命令清单](https://github.com/wuzf/2fa/blob/main/package.json)、[依赖锁文件](https://github.com/wuzf/2fa/blob/main/package-lock.json)、[Vitest 配置](https://github.com/wuzf/2fa/blob/main/vitest.config.js)
-- [Worker 构建](https://github.com/wuzf/2fa/blob/main/scripts/build-release.js)、[扩展构建](https://github.com/wuzf/2fa/blob/main/scripts/build-extension.js)、[扩展打包](https://github.com/wuzf/2fa/blob/main/scripts/package-extensions.js)
+- [共用构建器](https://github.com/wuzf/2fa/blob/main/scripts/build-runtime.js)、[本地开发](https://github.com/wuzf/2fa/blob/main/scripts/dev.js)、[Worker 构建](https://github.com/wuzf/2fa/blob/main/scripts/build-release.js)、[扩展构建](https://github.com/wuzf/2fa/blob/main/scripts/build-extension.js)、[扩展打包](https://github.com/wuzf/2fa/blob/main/scripts/package-extensions.js)
 - [发布脚本](https://github.com/wuzf/2fa/blob/main/scripts/release.js)、[发布工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/release.yml)、[扩展 CI](https://github.com/wuzf/2fa/blob/main/.github/workflows/extension-checks.yml)
 - [扩展浏览器测试配置](https://github.com/wuzf/2fa/blob/main/tests/extension/playwright.config.js)、[网页离线队列测试配置](https://github.com/wuzf/2fa/blob/main/tests/e2e/offline-queue.config.js)、[扩展版本清单](https://github.com/wuzf/2fa/blob/main/extension/manifest.base.json)
 

@@ -4,17 +4,18 @@
 
 ## 安全边界
 
-| 层面           | 实际保护与边界                                                                                                                                  |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| HTTPS          | 保护传输中的内容；不保护已经解密到页面、下载文件或设备中的数据。                                                                                |
-| 登录密码       | 控制本实例受保护 API 的访问；当前是一个共享密钥库的管理密码，没有按用户隔离的多个保险库。                                                       |
-| KV 加密        | 配置 `ENCRYPTION_KEY` 后，密钥列表、备份和云存储凭据在应用写入时加密。                                                                          |
-| 服务端信任     | Worker 持有解密能力，已登录客户端能取得原始密钥；这不是端到端加密或零知识系统。                                                                 |
-| 浏览器离线数据 | localStorage 密钥缓存与 IndexedDB 离线写入队列没有使用服务端主密钥加密；扩展开启“允许离线使用”后，扩展存储中也保留未加密的原始密钥副本。        |
-| 备份下载       | 通过站内导出的 TXT/JSON/CSV/HTML 是明文，二维码和 `otpauth://` 链接同样包含长期密钥。                                                           |
-| 公开 OTP 工具  | `/otp` 与 `/otp/<密钥>` 无需登录；把密钥写入 URL 会使其进入浏览器历史、访问日志等位置。                                                         |
-| 页面嵌入       | 主页面和 `/setup` 发送 `frame-ancestors 'none'` 与 `X-Frame-Options: DENY`，其他网站不能把它们放进 iframe，嵌在导航面板中的页面也会无法显示。   |
-| 二维码库       | jsQR 和 qrcode-generator 从 jsDelivr、cdnjs 按需加载，并校验 SHA-384 子资源完整性；CDN 上的文件被改动时浏览器拒绝执行，扫码或生成二维码会失败。 |
+| 层面             | 实际保护与边界                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| HTTPS            | 保护传输中的内容；不保护已经解密到页面、下载文件或设备中的数据。                                                                                 |
+| 登录密码         | 控制本实例受保护 API 的访问；当前是一个共享密钥库的管理密码，没有按用户隔离的多个保险库。                                                        |
+| KV 加密          | 配置 `ENCRYPTION_KEY` 后，密钥列表、备份和云存储凭据在应用写入时加密。                                                                           |
+| 服务端信任       | Worker 持有解密能力，已登录客户端能取得原始密钥；这不是端到端加密或零知识系统。                                                                  |
+| 浏览器离线数据   | localStorage 密钥缓存与 IndexedDB 离线写入队列没有使用服务端主密钥加密；扩展开启“允许离线使用”后，扩展存储中也保留未加密的原始密钥副本。         |
+| 备份下载         | 通过站内导出的 TXT/JSON/CSV/HTML 是明文，二维码和 `otpauth://` 链接同样包含长期密钥。                                                            |
+| 公开 OTP 工具    | `/otp` 与 `/otp/<密钥>` 无需登录；把密钥写入 URL 会使其进入浏览器历史、访问日志等位置。                                                          |
+| 页面嵌入         | 主页面和 `/setup` 发送 `frame-ancestors 'none'` 与 `X-Frame-Options: DENY`，其他网站不能把它们放进 iframe，嵌在导航面板中的页面也会无法显示。    |
+| 二维码库         | v2.0.0 起 jsQR 和 qrcode-generator 打包在 Worker 中，从本站 `/vendor/` 按需加载，不再依赖外部 CDN；Service Worker 缓存前核对文件大小和 SHA-256。 |
+| 主题与自定义代码 | 完整（v2）主题和自定义代码与页面同源运行，拥有页面权限，可读取账户数据并发送网络请求；它们不是沙箱，见下文。                                     |
 
 部署账号若被接管，攻击者可能更改 Worker 代码或读取运行中的密钥。应为 Cloudflare、代码仓库和备份存储账号启用独立的强认证，并限制 API Token 权限。
 
@@ -67,6 +68,17 @@ Cookie 带有 `HttpOnly`、`Secure` 和 `SameSite=Strict`。默认会话有效�
 
 详见[PWA 与离线模式](PWA)。
 
+## 主题、自定义代码与安全模式
+
+- **v1 主题** 只提供声明式布局、CSS 和静态素材，由主程序渲染，不执行主题 JavaScript，也拿不到原始密钥。
+- **v2 主题** 的 JavaScript 与 2FA 页面同源运行，可以读取账户数据、发送网络请求；SDK 的数据投影不构成权限隔离。应用前页面会再次确认。只使用自己信任的作者和版本。官方目录的主题经维护者审核合并；导入的 ZIP 和自己添加的目录中的主题没有经过这道审核。
+- **自动更新** 只针对从官方目录安装的主题；新版申请了旧版没有的权限时不会自动安装，需要手动确认。
+- **主题预览** 在不带同源权限的 sandbox iframe 中运行，只使用示例账户，不提供登录凭据或真实账户 SDK；每次预览授权固定 5 分钟。正式运行与预览的信任模型不同。
+- **自定义代码** 同样与页面同源运行，可以读取账户数据。只添加自己理解的代码，不要粘贴来源不明的脚本。
+- **安全模式**：主题或代码导致页面无法使用时，访问 `/?safeMode=1` 临时停用主题和全部自定义代码，在独立基础界面中修正，再用页面上的按钮退出。
+
+主题、主题设置和素材保存在 `SECRETS_STORE` 的独立对象中，不包含在账户备份里。v2 主题的离线快照保存页面、主题代码和素材，账户数据仍在上文所述的本地缓存中。使用方法见[主题与自定义代码](Themes)。
+
 ## OTP 链接、二维码和日志
 
 `/otp/<密钥>` 是公开工具，不从受保护密钥库读取数据；知道该 URL 的人就已经获得其中的密钥。不要把真实链接粘贴到公开 Issue、Wiki、截图、聊天记录或分析平台中。即使验证码短时间后过期，长期 OTP 密钥仍可生成之后的验证码。
@@ -87,6 +99,6 @@ Cookie 带有 `HttpOnly`、`Secure` 和 `SameSite=Strict`。默认会话有效�
 | 设备遗失                | 封锁设备与账号访问、修改实例密码，按离线密钥可能已暴露评估是否重绑各账号。                                                                    |
 | 发现项目漏洞            | 不在公开问题中附上真实密钥、可用令牌或生产备份；先通过 GitHub [私密安全报告](https://github.com/wuzf/2fa/security/advisories/new)联系维护者。 |
 
-源码依据：[身份认证](https://github.com/wuzf/2fa/blob/main/src/utils/auth.js)、[密码修改](https://github.com/wuzf/2fa/blob/main/src/api/password.js)、[数据加密](https://github.com/wuzf/2fa/blob/main/src/utils/encryption.js)、[本地缓存](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/core.js)、[离线队列](https://github.com/wuzf/2fa/blob/main/src/ui/serviceworker.js)、[安全响应头](https://github.com/wuzf/2fa/blob/main/src/utils/security.js)、[请求与远程日志](https://github.com/wuzf/2fa/blob/main/src/utils/logger.js)。
+源码依据：[身份认证](https://github.com/wuzf/2fa/blob/main/src/utils/auth.js)、[密码修改](https://github.com/wuzf/2fa/blob/main/src/api/password.js)、[数据加密](https://github.com/wuzf/2fa/blob/main/src/utils/encryption.js)、[本地缓存](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/core.js)、[离线队列](https://github.com/wuzf/2fa/blob/main/src/ui/serviceworker.js)、[安全响应头](https://github.com/wuzf/2fa/blob/main/src/utils/security.js)、[请求与远程日志](https://github.com/wuzf/2fa/blob/main/src/utils/logger.js)、[二维码库](https://github.com/wuzf/2fa/blob/main/src/ui/qrVendors.js)、[主题存储](https://github.com/wuzf/2fa/blob/main/src/storage/theme-store.js)、[主题指南](https://github.com/wuzf/2fa/blob/main/docs/THEMES.md)。
 
 [返回首页](Home) · [配置参考](Configuration) · [备份与恢复](Backup-and-Restore) · [常见问题](FAQ)

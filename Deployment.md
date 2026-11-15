@@ -6,11 +6,11 @@
 
 ## 选择部署方式
 
-| 方式            | 适合谁                                   | 特点                                                                |
-| --------------- | ---------------------------------------- | ------------------------------------------------------------------- |
-| 一键部署        | 希望通过网页完成安装的用户               | 创建自己的 GitHub 仓库并连接 Cloudflare 自动构建                    |
-| 源码 + Wrangler | 需要控制名称、绑定、路由和多个环境的用户 | 使用项目部署脚本注入缓存版本、核对 KV，并部署完整配置               |
-| 单文件 Worker   | 已有自己的部署流程的用户                 | 需要自行配置 KV、Cron；单独粘贴代码不会自动创建 Durable Object 绑定 |
+| 方式            | 适合谁                                   | 特点                                                                                    |
+| --------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- |
+| 一键部署        | 希望通过网页完成安装的用户               | 创建自己的 GitHub 仓库并连接 Cloudflare 自动构建                                        |
+| 源码 + Wrangler | 需要控制名称、绑定、路由和多个环境的用户 | 使用项目部署脚本构建 Worker、注入缓存版本、核对 KV，并部署完整配置                      |
+| 单文件 Worker   | 已有自己的部署流程的用户                 | 需要自行配置 KV、Cron；单独粘贴代码不会自动创建 Durable Object 绑定，没有它不能安装主题 |
 
 ## 一键部署
 
@@ -30,7 +30,7 @@
 npm run deploy
 ```
 
-它会为 Service Worker 注入新版本，并核对账户库。Cloudflare 实际使用的 Worker 名称可能与 `wrangler.toml` 不同，脚本会读取平台提供的 `WRANGLER_CI_OVERRIDE_NAME` 来定位已有 KV；不需要手工配置这个变量。
+它会构建带构建身份的 Worker（页面、主题离线快照和功能模块据此匹配），为 Service Worker 注入新版本，并核对账户库。不要直接写 `npx wrangler deploy`：绕过项目构建器时只提供内置界面，不能发布主题。Cloudflare 实际使用的 Worker 名称可能与 `wrangler.toml` 不同，脚本会读取平台提供的 `WRANGLER_CI_OVERRIDE_NAME` 来定位已有 KV；不需要手工配置这个变量。
 
 ## 配置加密密钥
 
@@ -122,7 +122,7 @@ npm run deploy
 
 脚本始终优先保留目标环境中明确填写的 `SECRETS_KV.id`。未填写 ID 时，只复用与实际 Worker 和环境名称精确匹配的唯一账户库；找不到时交给 Wrangler 创建。多个匹配结果、无效 ID、无法获取 KV 列表等情况会停止部署，需要先明确绑定。
 
-脚本不修改原始 `wrangler.toml`。版本号和自动解析的 ID 写入根目录的 `wrangler.deploy.<进程号>.tmp.toml`，完成后删除。异常中断留下的同名临时文件可在确认没有部署进程使用后删除。
+脚本不修改原始 `wrangler.toml`。它先构建带内容哈希 `buildId`（构建身份）的 Worker，再把版本号、构建入口和自动解析的 ID 写入根目录的 `wrangler.deploy.<进程号>.tmp.toml`，完成后删除。异常中断留下的同名临时文件可在确认没有部署进程使用后删除。构建产物位于 `.wrangler/` 下，不要提交到仓库。
 
 ## 开发环境隔离
 
@@ -149,9 +149,9 @@ routes = [
 
 ## 单文件部署的边界
 
-`npm run build` 输出 `dist/worker.js`，同时生成 `worker.metadata.json` 和部署说明 `DEPLOY.md`；`npm run build:minify` 生成压缩版本。GitHub Release 附件中的这三个文件由发布工作流从对应标签执行 `npm run build` 生成（未压缩）。发布构建内嵌 Service Worker 版本回退值，可随构建更新缓存。
+`npm run build` 输出 `dist/worker.js`，同时生成 `worker.metadata.json` 和部署说明 `DEPLOY.md`；`npm run build:minify` 生成压缩版本。GitHub Release 附件中的这三个文件由发布工作流从对应标签执行 `npm run build` 生成（未压缩）。`worker.js` 已内嵌构建身份，可以直接部署，文件开头的注释标明版本。
 
-直接在 Dashboard 粘贴 `worker.js` 时仍需自行绑定 `SECRETS_KV`、配置 Secrets 和 Cron。仅上传 JavaScript 不会创建 `SECRETS_STORE` 及其迁移；应用可运行，但多个 Worker 实例同时修改时仍可能互相覆盖。要获得标准部署的并发保护，应通过带完整 `wrangler.toml` 的源码部署流程安装。
+直接在 Dashboard 粘贴 `worker.js` 时仍需自行绑定 `SECRETS_KV`、配置 Secrets 和 Cron。仅上传 JavaScript 不会创建 `SECRETS_STORE` 及其迁移；应用可运行，但多个 Worker 实例同时修改时仍可能互相覆盖，也只能预览内置主题，不能安装主题或应用外观。要获得标准部署的并发保护和主题功能，应通过带完整 `wrangler.toml` 的源码部署流程安装。
 
 ## 部署后检查
 
@@ -160,19 +160,22 @@ routes = [
 3. Dashboard 中 `SECRETS_KV` 指向预期账户库，`SECRETS_STORE` 已绑定。
 4. 启用加密后，完成一次账户保存，KV 的 `secrets` 值应为 `v1:` 开头的密文。
 5. 导出一份本地备份，检查文件内容，并参照[备份与恢复](Backup-and-Restore)验证恢复预览。
+6. 需要使用主题时，打开 **设置 → 外观与主题**，确认可以预览和安装主题，见[主题与自定义代码](Themes)。
 
 ## 维护与部署排错
 
-| 现象                              | 检查与处理                                                                                           |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 一键部署提示 Repository not found | 核对 GitHub 登录状态以及 Cloudflare 对目标仓库的访问授权                                             |
-| 无法核对已有 KV                   | 检查 Wrangler 登录/账户，使用 `npx wrangler kv namespace list` 核对；必要时在目标环境明确填写原库 ID |
-| 找到多个可能的账户库              | 在 Dashboard 找到当前 Worker 的实际绑定，明确填写该 ID；不要任选或创建新库                           |
-| 服务未配置 / Unknown binding      | 检查 `SECRETS_KV` 名称、ID、环境；检查 `SECRETS_STORE` 与类名 `SecretsStore` 是否配套                |
-| Error 1101 或 500                 | 查看 Cloudflare 日志或 `npx wrangler tail`，按实际异常定位；绑定问题只是可能原因之一                 |
-| 刚部署页面仍旧                    | 先核对线上部署的 Git 提交，再强制刷新；仍异常则排查 [PWA 缓存](PWA)                                  |
-| Cron 没有新备份                   | 确认已部署触发器；没有账户或数据未变化时不会生成新备份                                               |
-| 跨域 / CORS 报错                  | 核对页面域名与回源 Host；优先使用 Cloudflare 原生自定义域名，避免反向代理改写来源                    |
+| 现象                              | 检查与处理                                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 一键部署提示 Repository not found | 核对 GitHub 登录状态以及 Cloudflare 对目标仓库的访问授权                                               |
+| 无法核对已有 KV                   | 检查 Wrangler 登录/账户，使用 `npx wrangler kv namespace list` 核对；必要时在目标环境明确填写原库 ID   |
+| 找到多个可能的账户库              | 在 Dashboard 找到当前 Worker 的实际绑定，明确填写该 ID；不要任选或创建新库                             |
+| 服务未配置 / Unknown binding      | 检查 `SECRETS_KV` 名称、ID、环境；检查 `SECRETS_STORE` 与类名 `SecretsStore` 是否配套                  |
+| Error 1101 或 500                 | 查看 Cloudflare 日志或 `npx wrangler tail`，按实际异常定位；绑定问题只是可能原因之一                   |
+| 刚部署页面仍旧                    | 先核对线上部署的 Git 提交，再关闭所有 2FA 页面后重新打开；仍异常则排查 [PWA 缓存](PWA)                 |
+| 主题或自定义代码导致页面无法操作  | 访问 `/?safeMode=1` 使用基础界面修正，保存后点 **退出安全模式**，见[主题与自定义代码](Themes#安全模式) |
+| 不能安装主题，提示需要构建应用    | 用 `npm run deploy` 或 `npm run dev` 部署/运行；直接 `wrangler deploy` 源码时只提供内置界面            |
+| Cron 没有新备份                   | 确认已部署触发器；没有账户或数据未变化时不会生成新备份                                                 |
+| 跨域 / CORS 报错                  | 核对页面域名与回源 Host；优先使用 Cloudflare 原生自定义域名，避免反向代理改写来源                      |
 
 忘记管理密码、加密密钥问题和数据恢复见[常见问题](FAQ)、[安全说明](Security)。排查时可以分享版本、状态码和脱敏日志，勿提交账户密钥、备份内容、Cookie 或 Secret 原值。
 

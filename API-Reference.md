@@ -20,50 +20,67 @@ API 没有统一的成功包装：列表可能是裸数组、设置是裸对象�
 
 表中的「登录」表示需要有效 Cookie 或 JWT。「内部校验」表示处理器自行验证凭证或 OAuth state。
 
-| 方法              | 路径                                             | 认证         | 用途                                      |
-| ----------------- | ------------------------------------------------ | ------------ | ----------------------------------------- |
-| GET               | `/`                                              | 公开         | 主页面；首次访问未设置密码时跳转 `/setup` |
-| GET               | `/setup`                                         | 公开         | 首次设置页面；已设置则跳回首页            |
-| POST              | `/api/setup`                                     | 仅首次       | 设置访问密码和可选语言                    |
-| POST              | `/api/login`                                     | 公开         | 密码登录                                  |
-| POST              | `/api/logout`                                    | 来源校验     | 清除登录 Cookie                           |
-| POST              | `/api/refresh-token`                             | 内部校验     | 使用有效 JWT 换发 JWT                     |
-| POST              | `/api/change-password`                           | 登录         | 修改密码                                  |
-| GET、POST         | `/api/settings`                                  | 登录         | 获取、保存系统设置                        |
-| GET               | `/api/time`                                      | 公开         | Worker 的 Unix 毫秒时间；不读取 KV        |
-| GET、POST         | `/api/secrets`                                   | 登录         | 获取完整密钥列表、新增账户                |
-| PUT、DELETE       | `/api/secrets/{id}`                              | 登录         | 更新、删除账户；无单项 GET 接口           |
-| POST              | `/api/secrets/batch`                             | 登录         | 批量新增                                  |
-| POST              | `/api/secrets/export`                            | 登录         | 将请求内的账户数组转换成下载文件          |
-| POST              | `/api/secrets/{id}/counter`                      | 登录         | 根据预期快照递增 HOTP 计数器              |
-| POST              | `/api/secrets/counters/compact`                  | 登录＋维护头 | 将 HOTP 有效计数器压实到主数据            |
-| GET、POST         | `/api/backup`                                    | 登录         | 列出备份、创建备份                        |
-| POST              | `/api/backup/restore`                            | 登录         | 预览或全量恢复备份                        |
-| GET               | `/api/backup/export/{backupKey}`                 | 登录         | 下载指定备份                              |
-| GET、POST、DELETE | `/api/webdav/config`                             | 登录         | WebDAV 目标管理                           |
-| POST              | `/api/webdav/test`                               | 登录         | 测试 WebDAV 连接                          |
-| POST              | `/api/webdav/toggle`                             | 登录         | 启用或停用 WebDAV 目标                    |
-| GET、POST、DELETE | `/api/s3/config`                                 | 登录         | S3 目标管理                               |
-| POST              | `/api/s3/test`                                   | 登录         | 测试 S3 连接                              |
-| POST              | `/api/s3/toggle`                                 | 登录         | 启用或停用 S3 目标                        |
-| GET、POST、DELETE | `/api/onedrive/config`                           | 登录         | OneDrive 目标管理                         |
-| POST              | `/api/onedrive/toggle`                           | 登录         | 启用或停用 OneDrive 目标                  |
-| POST              | `/api/onedrive/oauth/start`                      | 登录         | 生成 OneDrive 授权地址                    |
-| GET               | `/api/onedrive/oauth/callback`                   | OAuth state  | 接收 OneDrive 授权回调                    |
-| GET、POST、DELETE | `/api/gdrive/config`                             | 登录         | Google Drive 目标管理                     |
-| POST              | `/api/gdrive/toggle`                             | 登录         | 启用或停用 Google Drive 目标              |
-| POST              | `/api/gdrive/oauth/start`                        | 登录         | 生成 Google Drive 授权地址                |
-| GET               | `/api/gdrive/oauth/callback`                     | OAuth state  | 接收 Google Drive 授权回调                |
-| GET               | `/api/favicon/{domain}`                          | 公开         | 服务图标代理                              |
-| GET               | `/otp`                                           | 公开         | 快捷 OTP 入口                             |
-| GET               | `/otp/{secret}`                                  | 公开         | 为 URL 中的密钥生成验证码                 |
-| GET               | `/manifest.json`、`/sw.js`                       | 公开         | PWA 元数据与 Service Worker               |
-| GET               | `/icon-192.png`、`/icon-512.png`、`/favicon.ico` | 公开         | 默认图标                                  |
-| GET               | `/modules/{name}.js`                             | 登录         | 按需加载前端模块                          |
+| 方法              | 路径                                                        | 认证         | 用途                                               |
+| ----------------- | ----------------------------------------------------------- | ------------ | -------------------------------------------------- |
+| GET               | `/`                                                         | 公开         | 主页面；首次访问未设置密码时跳转 `/setup`          |
+| GET               | `/setup`                                                    | 公开         | 首次设置页面；已设置则跳回首页                     |
+| POST              | `/api/setup`                                                | 仅首次       | 设置访问密码和可选语言                             |
+| POST              | `/api/login`                                                | 公开         | 密码登录                                           |
+| POST              | `/api/logout`                                               | 来源校验     | 清除登录 Cookie                                    |
+| POST              | `/api/refresh-token`                                        | 内部校验     | 使用有效 JWT 换发 JWT                              |
+| POST              | `/api/change-password`                                      | 登录         | 修改密码                                           |
+| GET、POST         | `/api/settings`                                             | 登录         | 获取、保存系统设置                                 |
+| GET               | `/api/time`                                                 | 公开         | Worker 的 Unix 毫秒时间；不读取 KV                 |
+| GET、POST         | `/api/secrets`                                              | 登录         | 获取完整密钥列表、新增账户                         |
+| PUT、DELETE       | `/api/secrets/{id}`                                         | 登录         | 更新、删除账户；无单项 GET 接口                    |
+| POST              | `/api/secrets/batch`                                        | 登录         | 批量新增                                           |
+| POST              | `/api/secrets/export`                                       | 登录         | 将请求内的账户数组转换成下载文件                   |
+| POST              | `/api/secrets/{id}/counter`                                 | 登录         | 根据预期快照递增 HOTP 计数器                       |
+| POST              | `/api/secrets/counters/compact`                             | 登录＋维护头 | 将 HOTP 有效计数器压实到主数据                     |
+| GET、POST         | `/api/backup`                                               | 登录         | 列出备份、创建备份                                 |
+| POST              | `/api/backup/restore`                                       | 登录         | 预览或全量恢复备份                                 |
+| GET               | `/api/backup/export/{backupKey}`                            | 登录         | 下载指定备份                                       |
+| GET、POST、DELETE | `/api/webdav/config`                                        | 登录         | WebDAV 目标管理                                    |
+| POST              | `/api/webdav/test`                                          | 登录         | 测试 WebDAV 连接                                   |
+| POST              | `/api/webdav/toggle`                                        | 登录         | 启用或停用 WebDAV 目标                             |
+| GET、POST、DELETE | `/api/s3/config`                                            | 登录         | S3 目标管理                                        |
+| POST              | `/api/s3/test`                                              | 登录         | 测试 S3 连接                                       |
+| POST              | `/api/s3/toggle`                                            | 登录         | 启用或停用 S3 目标                                 |
+| GET、POST、DELETE | `/api/onedrive/config`                                      | 登录         | OneDrive 目标管理                                  |
+| POST              | `/api/onedrive/toggle`                                      | 登录         | 启用或停用 OneDrive 目标                           |
+| POST              | `/api/onedrive/oauth/start`                                 | 登录         | 生成 OneDrive 授权地址                             |
+| GET               | `/api/onedrive/oauth/callback`                              | OAuth state  | 接收 OneDrive 授权回调                             |
+| GET、POST、DELETE | `/api/gdrive/config`                                        | 登录         | Google Drive 目标管理                              |
+| POST              | `/api/gdrive/toggle`                                        | 登录         | 启用或停用 Google Drive 目标                       |
+| POST              | `/api/gdrive/oauth/start`                                   | 登录         | 生成 Google Drive 授权地址                         |
+| GET               | `/api/gdrive/oauth/callback`                                | OAuth state  | 接收 Google Drive 授权回调                         |
+| GET               | `/api/favicon/{domain}`                                     | 公开         | 服务图标代理                                       |
+| GET               | `/otp`                                                      | 公开         | 快捷 OTP 入口                                      |
+| GET               | `/otp/{secret}`                                             | 公开         | 为 URL 中的密钥生成验证码                          |
+| GET               | `/manifest.json`、`/sw.js`                                  | 公开         | PWA 元数据与 Service Worker                        |
+| GET               | `/icon-192.png`、`/icon-512.png`、`/favicon.ico`            | 公开         | 默认图标                                           |
+| GET               | `/modules/{name}.js?build={buildId}`                        | 登录         | 按需加载前端模块                                   |
+| GET               | `/vendor/{file}`                                            | 公开         | 带版本号的 jsQR、qrcode-generator                  |
+| GET               | `/api/runtime-manifest`                                     | 登录         | 页面运行清单；`mode=safe` 供安全模式使用，无需登录 |
+| GET、PUT          | `/api/appearance`                                           | 登录         | 读取、应用已保存的外观                             |
+| GET               | `/api/appearance/assets/{sha256}`                           | 登录         | 读取外观的私有素材                                 |
+| GET               | `/api/themes`                                               | 登录         | 列出主题；`?format=app` 列出完整（v2）主题         |
+| DELETE            | `/api/themes/{id}`                                          | 登录         | 删除已安装的主题                                   |
+| GET               | `/api/themes/{packageId}/files/{path}`                      | 登录         | 读取已安装主题包内的文件                           |
+| POST              | `/api/themes/import`                                        | 登录         | 导入主题 ZIP                                       |
+| GET               | `/api/themes/catalog`                                       | 登录         | 读取官方目录和自己目录中的主题                     |
+| GET、PUT          | `/api/themes/catalogs`                                      | 登录         | 读取、保存自己添加的主题目录                       |
+| POST              | `/api/themes/catalog/install`                               | 登录         | 从主题目录安装主题                                 |
+| GET、PUT          | `/api/themes/auto-update`                                   | 登录         | 自动更新官方主题的开关与最近结果                   |
+| POST、DELETE      | `/api/themes/preview-capabilities[/{id}]`                   | 登录         | 创建、撤销完整主题的预览授权                       |
+| GET               | `/theme-assets/{sha256}/…`、`/theme-packages/{packageId}/…` | 公开         | 已发布外观和主题的不可变资源                       |
+| GET               | `/theme-preview/{id}/…`                                     | 预览授权     | 预览窗口加载主题文件                               |
 
 页面、OTP 和静态资源表中的 GET 是推荐用法，当前路由未对这些路径全部严格限制方法。API 已识别路径的方法不匹配通常返回 405；未知 API 返回 404。受保护路径先执行认证，因而未登录访问未知路径可能先得到 401。
 
-`/modules/` 只允许 `import`、`export`、`backup`、`qrcode`、`tools`、`googleMigration`。当前没有 `/api/onedrive/test`、`/api/gdrive/test`、单项密钥 GET 或备份 DELETE 路由。
+`/modules/` 只允许 `import`、`export`、`backup`、`qrcode`、`tools`、`googleMigration`、`appearance`。请求必须带当前构建身份 `?build=`；不一致时返回 409「应用版本已更新」，并在 `X-2FA-Build` 中给出服务器的构建身份，旧页面应先保存编辑再刷新。当前没有 `/api/onedrive/test`、`/api/gdrive/test`、单项密钥 GET 或备份 DELETE 路由。
+
+主题与外观接口供 **外观与主题** 编辑器和主题运行时使用；通过项目构建器部署时才可写，直接运行未打包源码时写入请求返回 503「需要构建应用」。主题作者应通过 SDK API 1 使用账户和主机功能，而不是直接调用这些接口，见[完整前端主题与 SDK API 1](https://github.com/wuzf/2fa/blob/main/docs/THEME_APP_SDK.md)。
 
 ## 登录与系统设置
 
@@ -81,12 +98,13 @@ API 没有统一的成功包装：列表可能是裸数组、设置是裸对象�
 
 可写设置字段：
 
-| 字段                  | 默认值   | 约束                                                                 |
-| --------------------- | -------- | -------------------------------------------------------------------- |
-| `jwtExpiryDays`       | `30`     | 数值 1～365 天                                                       |
-| `maxBackups`          | `100`    | 整数 0～1000，0 为不限制 KV 备份数量                                 |
-| `defaultExportFormat` | `"json"` | `txt`、`json`、`csv`、`html`                                         |
-| `language`            | `"auto"` | `auto` 或项目支持的语言代码；未显式保存语言的 GET 响应可能省略此字段 |
+| 字段                  | 默认值   | 约束                                                                                                                                                                           |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `jwtExpiryDays`       | `30`     | 数值 1～365 天                                                                                                                                                                 |
+| `maxBackups`          | `100`    | 整数 0～1000，0 为不限制 KV 备份数量                                                                                                                                           |
+| `defaultExportFormat` | `"json"` | `txt`、`json`、`csv`、`html`                                                                                                                                                   |
+| `language`            | `"auto"` | `auto` 或项目支持的语言代码；未显式保存语言的 GET 响应可能省略此字段                                                                                                           |
+| `customCodes`         | `[]`     | 最多 50 项，每项 `{id, name, enabled, code}`：`id` 为 1～64 位字母、数字、`_` 或 `-` 且不重复，`name` 最多 100 个字符，`enabled` 为布尔值；所有 `code` 合计最多 100,000 个字符 |
 
 POST 设置只更新已知字段，未提供字段保持原值。网页的「默认显示方式」及视图、排序偏好仅保存在当前浏览器，不是此 API 的设置字段。具体偏好与影响见[配置说明](Configuration)。
 

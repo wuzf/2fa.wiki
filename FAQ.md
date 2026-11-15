@@ -34,7 +34,7 @@
 
 ### 同步成功但网页版本没变
 
-依次检查：GitHub 仓库是否已更新、Cloudflare 是否成功部署该提交、访问的域名是否指向正确 Worker。确认服务端版本更新后再刷新网页。Git 构建的部署命令使用 `npm run deploy`，让 Service Worker 版本随部署更新。旧同步流程、权限报错和配置合并问题见[升级与回滚](Upgrade-and-Rollback)。
+依次检查：GitHub 仓库是否已更新、Cloudflare 是否成功部署该提交、访问的域名是否指向正确 Worker。确认服务端版本更新后再刷新网页；仍是旧版时，关闭所有 2FA 页面（包括已安装的应用）后重新打开。Git 构建的部署命令使用 `npm run deploy`，让构建身份和 Service Worker 版本随部署更新。使用主题时，版本在 **设置 → 关于** 中查看。旧同步流程、权限报错和配置合并问题见[升级与回滚](Upgrade-and-Rollback)。
 
 ### 提示“无法确认本次修改是否已保存，请刷新后重试”
 
@@ -42,7 +42,15 @@
 
 ### 能直接回滚到 1.11.0 之前吗？
 
-不能通过 Dashboard 跨越 Durable Object 类变更直接回滚。需要按[升级与回滚](Upgrade-and-Rollback)使用 CLI 和追加迁移；回到 1.8.0 之前且使用 HOTP 时，还需预先压实计数器。切换前后各约一分钟暂停账户修改与 HOTP 复制。
+不能通过 Dashboard 跨越 Durable Object 类变更直接回滚。需要按[升级与回滚](Upgrade-and-Rollback)使用 CLI 和追加迁移；回到 1.8.0 之前且使用 HOTP 时，还需预先压实计数器。切换前后各约一分钟暂停账户修改与 HOTP 复制。已使用主题时，删除这个类会清空主题库和主题设置。v2.0.0 回到 v1.13.1 不涉及类变更，可以直接在 Dashboard 回滚。
+
+### 升级到 2.0.0 后，主题提示无法启动或要求关闭其他页面
+
+从 1.13.1 或更早的版本升级后，浏览器里仍是旧版 Service Worker，它不能运行完整（v2）主题。只开着一个 2FA 页面时会自动换成新版并刷新一次；开着其他 2FA 页面（包括已安装的应用）时，关闭它们后点 **重试**。官方界面在此期间照常可用，详见[主题与自定义代码](Themes#从-1131-或更早的版本升级后)。
+
+### 主题或自定义代码让页面无法操作
+
+访问 `https://你的域名/?safeMode=1`。安全模式临时停用主题和全部自定义代码，在基础界面中改回外观或关闭出错的代码后，点击页面上的 **退出安全模式**。旧的 `?disableCustomCode=1` 链接同样有效。
 
 ## 登录与数据
 
@@ -104,9 +112,13 @@ TOTP 可使用本机缓存密钥和时间计算；HOTP 需要与服务端协调�
 
 离线批量导入还需保留原始文件，并在联网后核对服务器账户。当前队列按批量响应的 HTTP 状态判断成功，HTTP 200 中的逐项失败不会保留为可编辑的队列项；队列清空也不能证明导入完整，见[PWA](PWA)。
 
+### 离线时提示“本页面还不能离线保存修改”
+
+这个页面是第一次打开或强制刷新过的，要到下次加载才由 Service Worker 控制，在此之前的离线修改不会进入队列；保存会直接失败并保留填写的内容。联网后刷新一次即可，之后的离线修改会正常排队，见[PWA](PWA#安装与首次准备)。
+
 ### PWA 打不开、页面仍旧或清缓存后账户没了
 
-先联网访问原实例地址并确认能登录，再刷新或重新安装 PWA。清除站点数据会清掉本机离线缓存及待同步数据，不能作为没有备份时的首选排错手段。服务端已保存的账户可以重新加载，未同步的本地操作不能靠重新登录恢复。
+先联网访问原实例地址并确认能登录，再刷新或重新安装 PWA。部署新版本后页面仍旧时，先关闭所有 2FA 页面（包括已安装的应用）再重新打开，新版 Service Worker 要等它们都关闭后才接管。清除站点数据会清掉本机离线缓存及待同步数据，不能作为没有备份时的首选排错手段。服务端已保存的账户可以重新加载，未同步的本地操作不能靠重新登录恢复。
 
 ### 扩展提示登录过期，或不能自动填充
 
@@ -136,4 +148,4 @@ TOTP 可使用本机缓存密钥和时间计算；HOTP 需要与服务端协调�
 
 在 [GitHub Issues](https://github.com/wuzf/2fa/issues) 提供主程序/扩展版本、浏览器和系统、部署方式、复现步骤、预期与实际结果，以及脱敏后的错误信息。不要附验证密钥、二维码、完整备份、Cookie、JWT 或云存储凭据。安全漏洞请走[私密安全报告](https://github.com/wuzf/2fa/security/advisories/new)。
 
-依据：[部署指南](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md)、[v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md)、[认证实现](https://github.com/wuzf/2fa/blob/main/src/utils/auth.js)、[存储协调](https://github.com/wuzf/2fa/blob/main/src/storage/secrets-store.js)、[时钟校准](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/time.js)。
+依据：[部署指南](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md)、[v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md)、[v2.0.0 发布说明](https://github.com/wuzf/2fa/blob/v2.0.0/docs/releases/v2.0.0.md)、[主题指南](https://github.com/wuzf/2fa/blob/main/docs/THEMES.md)、[认证实现](https://github.com/wuzf/2fa/blob/main/src/utils/auth.js)、[存储协调](https://github.com/wuzf/2fa/blob/main/src/storage/secrets-store.js)、[时钟校准](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/time.js)。
