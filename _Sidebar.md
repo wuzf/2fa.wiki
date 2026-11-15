@@ -5,6 +5,7 @@
 - [快速开始](Quick-Start)
 - [日常使用](User-Guide)
 - [主题与自定义代码](Themes)
+- [自定义代码示例](Custom-Code-Examples)
 - [导入与导出](Import-and-Export)
 - [PWA 与离线使用](PWA)
 - [浏览器扩展](Browser-Extension)

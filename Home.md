@@ -14,7 +14,7 @@
 | 部署自己的实例       | [部署指南](Deployment) → [配置参考](Configuration) → [安全与隐私](Security)      |
 | 从其他验证器迁移     | [导入与导出](Import-and-Export) → [备份与恢复](Backup-and-Restore)               |
 | 在手机或浏览器里取码 | [PWA 与离线使用](PWA) / [浏览器扩展](Browser-Extension)                          |
-| 更换或制作界面主题   | [主题与自定义代码](Themes)                                                       |
+| 更换或制作界面主题   | [主题与自定义代码](Themes) → [自定义代码示例](Custom-Code-Examples)              |
 | 配置异地备份         | [备份与恢复](Backup-and-Restore) → [远程存储配置](Cloud-Storage)                 |
 | 更新已部署的实例     | [升级与回滚](Upgrade-and-Rollback)                                               |
 | 排查问题             | [常见问题与故障排查](FAQ)                                                        |
