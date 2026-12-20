@@ -148,10 +148,10 @@ const secrets = await response.json(); // 数组，包含明文密钥；不要�
 | `name`      | 必填，非空，最多 50 字符                               |
 | `secret`    | 必填，有效 Base32，至少 8 字符；短密钥可能返回强度警告 |
 | `account`   | 可选，默认空字符串                                     |
-| `type`      | `TOTP` 或 `HOTP`，默认 `TOTP`                          |
-| `digits`    | 数字 `6` 或 `8`，默认 `6`                              |
-| `period`    | 新增时为数字 `30`、`60`、`120`，默认 `30`              |
-| `algorithm` | `SHA1`、`SHA256`、`SHA512`，默认 `SHA1`                |
+| `type`      | `TOTP`、`HOTP` 或 `STEAM`，默认 `TOTP`                          |
+| `digits`    | TOTP / HOTP 为 `6` 或 `8`（默认 `6`）；`STEAM` 固定 `5`（默认 `5`） |
+| `period`    | 新增 TOTP 为 `30`、`60`、`120`（默认 `30`）；`STEAM` 固定 `30`   |
+| `algorithm` | TOTP / HOTP 为 `SHA1`、`SHA256`、`SHA512`（默认 `SHA1`）；`STEAM` 固定 `SHA1` |
 | `counter`   | HOTP 非负安全整数，默认 `0`                            |
 
 新增成功返回 201，记录位于 `data.secret`，`id` 由服务器生成。服务名、账户、密钥重复返回 409；单条新增的该类 409 响应还包含 `details.identical`，表示现有记录的 OTP 类型、位数、算法及 TOTP 周期是否也一致，该标记不比较 HOTP 计数器。GET 返回裸数组，包含生成验证码所需的明文密钥及有效 HOTP 计数器，带 `Cache-Control: no-store`。
@@ -244,9 +244,10 @@ OneDrive / Google Drive 先保存目标，再向 `/oauth/start` 发送 `{"id":"�
 GET /otp/JBSWY3DPEHPK3PXP?format=json
 GET /otp/JBSWY3DPEHPK3PXP?format=json&preview=1&period=30
 GET /otp/JBSWY3DPEHPK3PXP?format=json&type=HOTP&counter=0
+GET /otp/JBSWY3DPEHPK3PXP?format=json&type=STEAM&preview=1
 ```
 
-OTP 查询参数支持 `type=TOTP|HOTP`、`digits=6|8`、`period=30|60|120`、`algorithm=SHA1|SHA256|SHA512`、HOTP 的非负安全整数 `counter`。默认返回 HTML；`format=json` 返回 `{"token":"123456"}`。TOTP 的 `preview=1` 额外返回 `nextToken`、`followingToken`、`period`、Unix 毫秒 `validUntil` 和 `serverTime`；HOTP 不预览下一时间段，也不修改账户库的计数器。
+OTP 查询参数支持 `type=TOTP|HOTP|STEAM`、`digits=6|8`（`STEAM` 固定为 `5`）、`period=30|60|120`（`STEAM` 固定为 `30`）、`algorithm=SHA1|SHA256|SHA512`（`STEAM` 固定为 `SHA1`）、HOTP 的非负安全整数 `counter`。默认返回 HTML；`format=json` 返回 `{"token":"123456"}`。TOTP 与 STEAM 的 `preview=1` 额外返回 `nextToken`、`followingToken`、`period`、Unix 毫秒 `validUntil` 和 `serverTime`；HOTP 不预览下一时间段，也不修改账户库的计数器。
 
 **`/otp/{secret}` 不要求登录。密钥放入 URL 后可能出现在历史记录、代理日志、请求日志或分享内容中。** 上述地址只用公开测试密钥演示。真实账户通常应在登录后的主界面管理，不要把含真实密钥的链接交给第三方。
 

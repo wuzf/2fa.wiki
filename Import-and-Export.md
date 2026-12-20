@@ -18,7 +18,7 @@
 
 | 来源/格式                           | 可导入内容                                                                | 限制                                                                                             |
 | ----------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 通用 OTPAuth TXT                    | 每行一个 `otpauth://totp/…` 或 `otpauth://hotp/…` URI                     | 必须包含有效密钥和服务名称                                                                       |
+| 通用 OTPAuth TXT                    | 每行一个 `otpauth://totp/…`、`otpauth://hotp/…` 或 `otpauth://steam/…` URI（亦识别 `?encoder=steam`） | 必须包含有效密钥和服务名称                                                                       |
 | 本项目 JSON、CSV、HTML              | 本项目批量导出的文件                                                      | CSV/HTML 支持项目各语言的表头；不是任意网页或任意 CSV                                            |
 | Google Authenticator                | `otpauth-migration://` 迁移二维码                                         | 使用扫码/图片识别入口，见下节                                                                    |
 | Aegis                               | 明文 JSON，包含 `db.entries`                                              | 不支持其加密保险库的直接解密                                                                     |
@@ -32,14 +32,15 @@
 | Authenticator Pro                   | 明文 `.authpro` / JSON，包含 `Authenticators`                             | 不支持其加密备份直接解密                                                                         |
 | Proton Authenticator                | 明文 JSON，包含 `entries[].content.uri`                                   | 对应条目必须提供 OTPAuth URI                                                                     |
 | Ente Auth                           | OTPAuth TXT；HTML / `.html.txt` 仅建议用于 TOTP                           | HOTP 请用带 `counter` 的 TXT；TXT URI 中 `codeDisplay.trashed` 为真的条目会跳过，HTML 不作此过滤 |
+| Watt Toolkit（Steam++）/ SDA        | `.mpo`（密码保护 `WTA!` 信封或旧版无密码 EmbeddedAes）、`.mafile` / `.mafiles` | 仅限本机保护（DPAPI/本机加密）的 `.mpo` 无法在网页端解密，需在 Watt Toolkit 中勾选密码保护后重新导出 |
 
-文件选择器允许 `.txt`、`.csv`、`.json`、`.html`、`.htm`、`.2fas`、`.xml`、`.authpro`、`.encrypt` 等后缀，实际支持由内容解析器决定。尤其不能把允许选择 `.xml` 理解成支持所有验证器的 XML 备份。
+文件选择器允许 `.txt`、`.csv`、`.json`、`.html`、`.htm`、`.2fas`、`.xml`、`.authpro`、`.encrypt`、`.mafile`、`.mafiles`、`.mpo` 等后缀，实际支持由内容解析器决定。尤其不能把允许选择 `.xml` 理解成支持所有验证器的 XML 备份。
 
-当前提供密码解密界面的导入实现是 FreeOTP 原版和 TOTP Authenticator。其他来源若只有加密导出，应先在其原应用中导出受支持的明文格式，再导入本项目。备份密码、管理密码与服务器 `ENCRYPTION_KEY` 是不同用途的凭据。
+当前提供密码解密界面的导入实现是 FreeOTP 原版、TOTP Authenticator 和 Watt Toolkit `.mpo`。其他来源若只有加密导出，应先在其原应用中导出受支持的明文格式，再导入本项目。备份密码、管理密码与服务器 `ENCRYPTION_KEY` 是不同用途的凭据。
 
 Ente HTML 解析路径目前不读取 HOTP 的 `counter`，即使源文件列出该值，也会在导入时回落到 0。HOTP 不要通过这一路径迁移，应使用明确包含原计数器的 OTPAuth TXT，并在导入后核对；HTML 来源中的已删除条目也需自行排除。
 
-项目支持 TOTP/HOTP、6/8 位、SHA1/SHA256/SHA512；新增 TOTP 支持 30/60/120 秒。来源格式里的其他参数不保证能保留或使用，特殊类型如 Steam Guard 不能按普通 TOTP 迁移。
+项目支持 TOTP/HOTP（6/8 位、SHA1/SHA256/SHA512；新增 TOTP 支持 30/60/120 秒）以及 Steam Guard（`STEAM`，固定 5 位字符、30 秒周期、SHA1）。Steam Guard 账户可通过 Watt Toolkit `.mpo`/`.mafile`、本项目 JSON/CSV/TXT/HTML、Authenticator Pro（`Type: 4`）或 `otpauth://steam/` 二维码导入与往返迁移；来源格式里的其他未支持参数不保证能保留或使用。
 
 普通 `otpauth://hotp/` 二维码经扫码或图片识别后按 HOTP 保存（1.12.0 起；之前的版本会误存为 TOTP，处理方法见[日常使用](User-Guide#添加第一个账户)）。HOTP 迁移也可以使用「批量导入」中的标准 OTPAuth TXT 或本项目 JSON，明确保留原 `counter`；无论哪种方式，导入后都应核对类型和计数器。下节 Google 迁移二维码使用另一条解析流程。
 
@@ -81,8 +82,8 @@ Google 迁移协议没有自定义 TOTP 周期字段，不能用它完整保存 
 需要注意的格式限制：
 
 - FreeOTP 原版导出需要指定密码，生成其兼容的加密备份。
-- TOTP Authenticator 导出需要指定密码，当前只允许 SHA1 TOTP；包含 HOTP 或其他算法时会拒绝导出。
-- LastPass 导出不能保留 HOTP 计数器；列表含 HOTP 时会提示改用 JSON、Aegis 或 FreeOTP。
+- TOTP Authenticator 导出需要指定密码，当前只允许 SHA1 TOTP；包含 HOTP、Steam Guard 或其他算法时会拒绝导出。
+- LastPass 导出不能保留 HOTP 计数器或 Steam Guard；列表含 HOTP 或 Steam Guard 时会提示改用 JSON、Aegis 或 FreeOTP。
 - 不同应用对名称、图标、文件夹、标签和高级参数的支持不同，本项目的导出不是各应用完整配置的镜像。
 - 被页面隐藏的无效/不支持记录不会进入普通批量导出，导出窗口会提示数量；需要原始快照时使用[备份与还原](Backup-and-Restore)。
 
@@ -120,6 +121,7 @@ Google 迁移协议没有自定义 TOTP 周期字段，不能用它完整保存 
 - [JSON/CSV 解析器](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/import/parsers.js)
 - [HTML 解析器](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/import/htmlParser.js)
 - [加密格式解密](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/import/crypto.js)
+- [Watt Toolkit .mpo 解析](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/import/mpo.js)
 - [导出格式实现](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/export.js)
 - [Google 迁移编解码](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/googleMigration.js)
 - [普通二维码解析](https://github.com/wuzf/2fa/blob/main/src/ui/scripts/qrcode.js)

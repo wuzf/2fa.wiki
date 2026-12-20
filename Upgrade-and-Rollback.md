@@ -12,7 +12,9 @@
 
 **从 v1.11.0 之前升级、回滚到 v1.11.0 之前，以及回滚后再次升级时，部署生效的前后各约一分钟内停止所有账户修改。** 包括新增、编辑、删除、导入、恢复，以及复制会推进计数器的 HOTP 验证码。暂停所有设备和标签页上的这些操作，并留意离线队列恢复联网后的提交。
 
-这是因为切换版本时会从 KV 接手数据，而 KV 刚写入的值可能需要约一分钟传播。切换期并发修改可能覆盖刚写入的数据。部署完成稍候，刷新确认列表后再继续使用。v1.11.0 到 v2.0.0 使用相同的 `SecretsStore` 迁移，在这些版本之间切换时继续使用原有数据，没有这一接手过程。
+这是因为切换版本时会从 KV 接手数据，而 KV 刚写入的值可能需要约一分钟传播。切换期并发修改可能覆盖刚写入的数据。部署完成稍候，刷新确认列表后再继续使用。v1.11.0 到 v2.1.0 使用相同的 `SecretsStore` 迁移，在这些版本之间切换时继续使用原有数据，没有这一接手过程。
+
+v2.1.0 没有新增 Durable Object 迁移或绑定，新增 Steam Guard（`STEAM`）验证码与 Watt Toolkit `.mpo`/`.mafile` 导入；随源码提供的扩展为 `1.4.0`，手动安装的扩展需单独更新文件并重新加载，商店安装按各商店实际发布进度更新。回滚到 v2.0.x 或更早版本时，旧版不识别 `type: "STEAM"` 账户。变更详见 [v2.1.0 发布说明](https://github.com/wuzf/2fa/blob/v2.1.0/docs/releases/v2.1.0.md)。
 
 v1.13.0 没有新增 Durable Object 迁移，也未改变后端 API 或账户存储格式。从 v1.12.0 升级后，核对默认显示方式和导入数据；此前已被旧版 JSON 导入改写的名称、账户不会自动修正。随源码提供的扩展为 1.3.0，手动安装的扩展需单独更新文件并重新加载，商店安装按各商店实际发布进度更新。变更详见 [v1.13.0 发布说明](https://github.com/wuzf/2fa/blob/v1.13.0/docs/releases/v1.13.0.md)。
 
@@ -218,4 +220,4 @@ console.log(response.status, result);
 
 升级完成后应检查登录、账户数量、测试验证码、HOTP 计数器、备份列表和最新部署提交；备份恢复会覆盖当前数据，不应作为常规升级验证手段。浏览器缓存问题见 [PWA](PWA)，更多排错见[常见问题](FAQ)。
 
-依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [v1.12.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.12.0.md) · [v1.13.0 发布说明](https://github.com/wuzf/2fa/blob/v1.13.0/docs/releases/v1.13.0.md) · [v2.0.0 发布说明](https://github.com/wuzf/2fa/blob/v2.0.0/docs/releases/v2.0.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [部署配置合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-wrangler-config.js) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。
+依据：[部署文档](https://github.com/wuzf/2fa/blob/main/docs/DEPLOYMENT.md) · [v1.11.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.11.0.md) · [v1.12.0 发布说明](https://github.com/wuzf/2fa/blob/main/docs/releases/v1.12.0.md) · [v1.13.0 发布说明](https://github.com/wuzf/2fa/blob/v1.13.0/docs/releases/v1.13.0.md) · [v2.0.0 发布说明](https://github.com/wuzf/2fa/blob/v2.0.0/docs/releases/v2.0.0.md) · [v2.1.0 发布说明](https://github.com/wuzf/2fa/blob/v2.1.0/docs/releases/v2.1.0.md) · [同步工作流](https://github.com/wuzf/2fa/blob/main/.github/workflows/sync-upstream.yml) · [部署配置合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-wrangler-config.js) · [迁移合并逻辑](https://github.com/wuzf/2fa/blob/main/scripts/merge-migrations.js) · [HOTP 维护接口](https://github.com/wuzf/2fa/blob/main/src/api/secrets/counter.js)。

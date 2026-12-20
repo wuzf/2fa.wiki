@@ -1,8 +1,8 @@
 # 2FA 项目 Wiki
 
-> **English:** See the [English README](https://github.com/wuzf/2fa/blob/main/docs/en/README.md) for deployment and usage instructions. The full Wiki is currently maintained in Simplified Chinese.
+> **English:** See the [English README](https://github.com/wuzf/2fa/blob/main/README.md) for deployment and usage instructions. The full Wiki is currently maintained in Simplified Chinese.
 
-2FA 是部署在 Cloudflare Workers 上的两步验证密钥管理工具。你可以在自己的实例中保存各网站的验证密钥，生成 TOTP / HOTP 验证码，通过网页、手机 PWA 和浏览器扩展使用。
+2FA 是部署在 Cloudflare Workers 上的两步验证密钥管理工具。你可以在自己的实例中保存各网站的验证密钥，生成 TOTP / HOTP / Steam Guard 验证码，通过网页、手机 PWA 和浏览器扩展使用。
 
 扩展商店上架进度与源码版本独立，安装前请查看对应商店。项目采用 [MIT 许可证](https://github.com/wuzf/2fa/blob/main/LICENSE)。
 
@@ -23,8 +23,8 @@
 ## 功能概览
 
 - **账户管理**：扫码、二维码图片识别、粘贴截图或手动添加；支持搜索、排序和按服务聚合，可在当前浏览器设置默认显示方式。
-- **验证码**：网页支持基于时间的 TOTP 和基于计数器的 HOTP；浏览器扩展支持 TOTP 复制、手动填充和经授权的自动填充。
-- **数据迁移**：导入多种验证器导出文件及 Google Authenticator 迁移二维码，导出 TXT、JSON、CSV、HTML 等格式。
+- **验证码**：网页支持基于时间的 TOTP、基于计数器的 HOTP 以及 Steam Guard（5 位字符）；浏览器扩展支持 TOTP 复制、手动填充和经授权的自动填充，以及 Steam Guard 查看与复制。
+- **数据迁移**：导入多种验证器导出文件（含 Watt Toolkit / Steam++ `.mpo` 与 `.mafile`）及 Google Authenticator 迁移二维码，导出 TXT、JSON、CSV、HTML 等格式。
 - **备份**：账户数据变更触发备份，定时检查兜底；可推送到 WebDAV、S3 兼容存储、OneDrive 或 Google Drive。
 - **多设备使用**：各设备登录同一个实例读取账户；使用 Durable Object 协调账户修改，减少并发覆盖。
 - **界面与安装**：响应式网页、浅色/深色/跟随系统主题，支持[多语言界面](Configuration#支持的语言)和手机 PWA。
