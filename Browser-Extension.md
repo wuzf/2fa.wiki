@@ -10,6 +10,8 @@
 | Edge    | [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm)                          | manifest 声明 Chromium 最低 127 |
 | Firefox | [Firefox 附加组件商店](https://addons.mozilla.org/zh-CN/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/)                      | 桌面和 Android 均为 153         |
 
+如果这款扩展对你有帮助，欢迎在对应商店留下简短评分或评价：[Chrome 应用商店](https://chromewebstore.google.com/detail/lifeiloiefdlbohelpjajdbopeocalhl/reviews) · [Microsoft Edge 商店](https://microsoftedge.microsoft.com/addons/detail/kmchncmoddhdlbpfoejeahdjhieghklm) · [Firefox 附加组件商店](https://addons.mozilla.org/firefox/addon/2fa-%E9%AA%8C%E8%AF%81%E5%8A%A9%E6%89%8B/reviews/)。
+
 1. 用对应浏览器安装扩展。桌面端可固定到工具栏；移动端使用浏览器扩展菜单。
 2. 打开扩展设置，填写自己的 2FA 实例地址并连接，批准对该实例的访问权限。远程地址要求 HTTPS，未填写协议时会自动补全；本机开发地址有例外。
 3. 按提示在同一浏览器的普通标签页中登录实例，再返回扩展。桌面 Firefox 使用默认容器中的普通标签页。
